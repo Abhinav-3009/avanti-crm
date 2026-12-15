@@ -91,6 +91,37 @@ def test_totals_count_only_banked_gifts_and_keep_currencies_apart(db):
     assert [s["name"] for s in fr.supporters(rows)] == ["Dev", "Dev", "Dev"]
 
 
+def test_matchers_own_gift_pays_the_match_not_counted_twice(db):
+    """The matching donor gives on the page to pay their match: that money is the match, so it is
+    neither raised nor matched again (it used to show twice: raised, then matched 1:1)."""
+    with webdb._conn() as c:
+        c.execute("INSERT INTO accounts (account_id, account_name) VALUES ('ACC-EXAMPLE', 'Ravi Test')")
+    f = _live(match_ratio_inr=1, match_cap_inr=0, match_per_gift_inr=0, match_account_id="ACC-EXAMPLE")
+    fid = f["fundraiser_id"]
+    _donation("DON-RAZORPAY-g1", 3000)
+    _donation("DON-RAZORPAY-g2", 2000)
+    _donation("DON-RAZORPAY-m1", 5000, account_id="ACC-EXAMPLE", donor_name="Ravi Test")
+    _donation("DON-STRIPE-m2", 50, "USD", platform="Stripe", entity="AF USA", source="stripe_api",
+              account_id="ACC-EXAMPLE")                               # no $ match: an ordinary gift
+    for ref, did in (("g1", "DON-RAZORPAY-g1"), ("g2", "DON-RAZORPAY-g2"), ("m1", "DON-RAZORPAY-m1"),
+                     ("pi_m2", "DON-STRIPE-m2")):
+        fr.link(ref, fid, did, show_name=True)
+    rows = fr._gift_rows([fid])[fid]
+    t = fr.totals(f, rows)
+    assert (t["INR"]["raised"], t["INR"]["matched"], t["INR"]["total"]) == (5000, 5000, 10000)
+    assert t["INR"]["donors"] == 2 and t["INR"]["match_paid"] == 5000
+    assert t["USD"]["raised"] == 50 and t["USD"]["match_paid"] == 0
+    assert [s["amount"] for s in fr.supporters(rows, f=f) if s["currency"] == "INR"] == [2000, 3000]
+    # Without the account set, the old behaviour: the matcher's gift is raised and matched.
+    t0 = fr.totals({**f, "match_account_id": ""}, rows)["INR"]
+    assert (t0["raised"], t0["matched"]) == (10000, 10000)
+
+
+def test_match_account_must_exist(db):
+    with pytest.raises(UserErr):
+        _live(match_account_id="ACC-NOSUCH")
+
+
 # ------------------------------------------------------------------ CRM RPCs
 @pytest.fixture(autouse=True)
 def _approvers(monkeypatch):
@@ -545,6 +576,27 @@ def test_link_previews_show_the_page_photo_else_kajal(client):
     assert "/give/pitch/india/share.jpg" in _re.search(r'property="og:image" content="([^"]+)"', home).group(1)
 
 
+def test_a_parent_can_give_gift_for_of_a_child(client):
+    """The receipt names the PAN holder (notes.name); the child's name rides along as gift_for,
+    and the page's supporters list shows it instead of the parent's."""
+    f = _live(organiser_email="asha@example.com", show_supporters="1")
+    fid = f["fundraiser_id"]
+    page = client.get(f"/give/f/{fid}").text
+    assert "Your full name, as on your PAN" in page and 'name="gift_for"' in page
+    d, err, _ = gi.check({**DONOR, "citizen": "yes", "gift_for": "  Ravi   Test "})
+    assert not err and gi._notes(d, "once")["gift_for"] == "Ravi Test"
+    assert gi._notes(gi.check({**DONOR, "citizen": "yes"})[0], "once").get("gift_for") is None
+    _donation("DON-RAZORPAY-pb1", 1000, donor_name="Priya Sharma")
+    assert fr.link_from_notes("DON-RAZORPAY-pb1", "pb1", {"fundraiser": fid, "show_name": "1",
+                                                          "gift_for": "Ravi Test"})
+    rows = fr._gift_rows([fid])[fid]
+    assert [s["name"] for s in fr.supporters(rows)] == ["Ravi"]
+    import fundraiser_notify as fn
+    assert "Priya Sharma (for Ravi Test)" in fn.gift_email(f, rows, rows[0])[1]
+    fr.link("pb1", fid, "DON-RAZORPAY-pb1", True, "")                  # a replay keeps it
+    assert fr._gift_rows([fid])[fid][0]["gift_for"] == "Ravi Test"
+
+
 def test_a_giver_can_leave_a_message(client, monkeypatch):
     f = _live(organiser_email="asha@example.com")
     fid = f["fundraiser_id"]
@@ -588,7 +640,7 @@ def test_required_fields_are_starred(client):
     f = _live()
     page = client.get(f"/give/f/{f['fundraiser_id']}").text
     star = fp.REQ
-    for label in ("Full name", "Email", "PAN", "Address, with PIN code"):
+    for label in ("Your full name, as on your PAN", "Email", "PAN", "Address, with PIN code"):
         assert f">{label}{star}<" in page or f'class="f">{label}{star}' in page, label
     assert f"Mobile (optional){star}" not in page
     us = _live(title="US run", home="usa", goal_usd=1000)

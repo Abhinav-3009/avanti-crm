@@ -30,6 +30,12 @@ still clearing do not count (constants.NON_DONATION_TAGS / PENDING_SOURCES).
 THE MATCH is worked out, never stored: per currency,
     matched = min(Σ min(gift, per_gift_cap) × ratio, total_cap)
 with a 0 cap meaning "no cap" and a 0 ratio meaning "no match". A refund lowers it by itself.
+THE MATCHER'S OWN GIFTS PAY THE MATCH (14 Dec 2026). When `match_account_id` names the matching
+donor's account and they give on the page in a currency that has a match, that gift is the match
+being paid, not a gift to be matched: it is left out of "raised", of the gift count, of the
+supporters list and of the match itself, and shown as `match_paid`. Before this a matcher's ₹ gift
+was counted as raised and then matched 1:1 on top of the match it was paying, so the page showed
+the same money twice (is_match_payment).
 
 MONTHLY GIFTS (5 Dec 2026). A page can offer "Monthly" beside "Once" (`monthly`), with its own
 amount buttons (`amounts`, `amounts_month`; blank = the charity's, from Page content). A monthly
@@ -95,7 +101,8 @@ LATER_COLUMNS = {"usd_follows_inr": "TEXT", "show_pitch": "TEXT", "message_for":
                  # 5 Dec 2026: the preview link, the page's own amount buttons, and "Monthly"
                  "preview_key": "TEXT", "amounts": "TEXT", "amounts_month": "TEXT", "monthly": "TEXT"}
 GIFT_LATER_COLUMNS = {"message": "TEXT",     # the giver's message (28 Nov 2026)
-                      "sub": "TEXT"}         # the subscription, for a monthly gift (5 Dec 2026)
+                      "sub": "TEXT",         # the subscription, for a monthly gift (5 Dec 2026)
+                      "gift_for": "TEXT"}   # whom a ₹ gift is for, e.g. the giver's child (14 Dec 2026)
 AMOUNT_FIELDS = {"amounts": "once", "amounts_month": "month"}
 FLAGS = ("show_supporters", "usd_follows_inr", "show_pitch", "monthly")
 MAX_MESSAGE = 250
@@ -176,6 +183,10 @@ def _clean(values: dict) -> dict:
             datetime.strptime(out["ends_on"], "%Y-%m-%d")
         except ValueError:
             raise UserError("The last day to give must be a date")
+    if out.get("match_account_id"):
+        with webdb._conn() as c:
+            if not c.execute("SELECT 1 FROM accounts WHERE account_id = ?", (out["match_account_id"],)).fetchone():
+                raise UserError(f"No account {out['match_account_id']}: give the matching donor's account id (ACC-…)")
     return out
 
 
@@ -316,23 +327,29 @@ def set_status(fid: str, status: str, by: str) -> dict:
 
 # ------------------------------------------------------------------ gifts → fundraisers
 def link(ref: str, fid: str, donation_id: str = "", show_name: bool = False, message: str = "",
-         sub: str = "") -> bool:
+         sub: str = "", gift_for: str = "") -> bool:
     """Tie one payment (Razorpay payment id / Stripe PaymentIntent id) to a fundraiser, with the
-    giver's message if they left one, and `sub`, the subscription, for a monthly gift.
-    Idempotent: a replay keeps an already-known donation id, message and subscription."""
+    giver's message if they left one, `sub`, the subscription, for a monthly gift, and
+    `gift_for`, whom the gift is for (a parent giving in a child's name; the page lists that name).
+    Idempotent: a replay keeps an already-known donation id, message, subscription and gift_for."""
     if not ref or not fid or not get(fid):
         return False
     ensure_tables()
     message = " ".join(str(message or "").split())[:MAX_MESSAGE]
+    gift_for = " ".join(str(gift_for or "").split())[:100]
     with webdb._conn() as c:
-        c.execute("INSERT INTO fundraiser_gifts (ref, fundraiser_id, donation_id, show_name, message, sub, created_at) "
-                  "VALUES (?,?,?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET fundraiser_id=excluded.fundraiser_id, "
+        c.execute("INSERT INTO fundraiser_gifts (ref, fundraiser_id, donation_id, show_name, message, sub, gift_for, "
+                  "created_at) "
+                  "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET fundraiser_id=excluded.fundraiser_id, "
                   "show_name=excluded.show_name, donation_id=CASE WHEN excluded.donation_id != '' "
                   "THEN excluded.donation_id ELSE fundraiser_gifts.donation_id END, "
                   "message=CASE WHEN excluded.message != '' THEN excluded.message "
                   "ELSE IFNULL(fundraiser_gifts.message, '') END, "
-                  "sub=CASE WHEN excluded.sub != '' THEN excluded.sub ELSE IFNULL(fundraiser_gifts.sub, '') END",
-                  (ref, fid, donation_id, "1" if show_name else "", message, sub or "", webdb.now_iso()))
+                  "sub=CASE WHEN excluded.sub != '' THEN excluded.sub ELSE IFNULL(fundraiser_gifts.sub, '') END, "
+                  "gift_for=CASE WHEN excluded.gift_for != '' THEN excluded.gift_for "
+                  "ELSE IFNULL(fundraiser_gifts.gift_for, '') END",
+                  (ref, fid, donation_id, "1" if show_name else "", message, sub or "", gift_for,
+                   webdb.now_iso()))
     return True
 
 
@@ -345,7 +362,7 @@ def link_from_notes(donation_id: str, payment_id: str, notes) -> bool:
     if not isinstance(notes, dict) or not notes.get("fundraiser"):
         return False
     return link(payment_id, str(notes["fundraiser"]), donation_id, _yes(notes.get("show_name")),
-                notes.get("comments") or "", str(notes.get("subscription") or ""))
+                notes.get("comments") or "", str(notes.get("subscription") or ""), notes.get("gift_for") or "")
 
 
 def _pi_id(pi) -> str:
@@ -410,6 +427,16 @@ def _counts(d: dict) -> bool:
             and not (d.get("source") or "").startswith(PENDING_SOURCES))
 
 
+def is_match_payment(f: dict, r: dict) -> bool:
+    """True when `r` is the matching donor's own gift in a currency the page matches: it pays the
+    match rather than being matched (see THE MATCHER'S OWN GIFTS in the module docstring)."""
+    acc = (f.get("match_account_id") or "").strip()
+    if not acc or (r.get("account_id") or "") != acc:
+        return False
+    sfx = "usd" if (r.get("currency") or "").upper() == "USD" else "inr"
+    return bool(float(f.get(f"match_ratio_{sfx}") or 0))
+
+
 def matched(gifts: list[float], ratio: float, cap: float, per_gift: float) -> float:
     if not ratio:
         return 0.0
@@ -422,6 +449,7 @@ def _gift_rows(fids: list[str] | None = None) -> dict:
     """fundraiser_id → [donation rows on that page, each with show_name]."""
     ensure_tables()
     q = ("SELECT g.fundraiser_id, g.show_name, IFNULL(g.message, '') AS message, IFNULL(g.sub, '') AS sub, "
+         "IFNULL(g.gift_for, '') AS gift_for, "
          "d.donation_id, d.date, "
          "d.amount, d.currency, d.donor_name, d.tag_type, d.source, IFNULL(d.account_id, '') AS account_id "
          "FROM fundraiser_gifts g "
@@ -446,27 +474,36 @@ def _in_time(f: dict, r: dict) -> bool:
 
 
 def totals(f: dict, rows: list[dict]) -> dict:
-    """Per currency: raised, matched, total, donors, goal, the match terms and what is left."""
+    """Per currency: raised, matched, total, donors, goal, the match terms and what is left, and
+    match_paid (what the matching donor has given on the page towards the match)."""
     out = {}
     rows = [r for r in rows if _in_time(f, r)]
     for cur, sfx in (("INR", "inr"), ("USD", "usd")):
-        gifts = [float(r["amount"] or 0) for r in rows if (r.get("currency") or "").upper() == cur and _counts(r)]
+        mine = [r for r in rows if (r.get("currency") or "").upper() == cur and _counts(r)]
+        gifts = [float(r["amount"] or 0) for r in mine if not is_match_payment(f, r)]
+        paid = round(sum(float(r["amount"] or 0) for r in mine if is_match_payment(f, r)), 2)
         ratio, cap, per = (float(f.get(f"match_{k}_{sfx}") or 0) for k in ("ratio", "cap", "per_gift"))
         m = matched(gifts, ratio, cap, per)
         raised = round(sum(gifts), 2)
         out[cur] = {"raised": raised, "matched": m, "total": round(raised + m, 2), "donors": len(gifts),
                     "goal": float(f.get(f"goal_{sfx}") or 0), "ratio": ratio, "cap": cap, "per_gift": per,
-                    "match_left": round(max(0.0, cap - m), 2) if (ratio and cap) else None}
+                    "match_left": round(max(0.0, cap - m), 2) if (ratio and cap) else None,
+                    "match_paid": paid}
     return out
 
 
-def supporters(rows: list[dict], n: int = 12) -> list[dict]:
-    """Donors who ticked "show my first name": first name, amount, currency, date, message."""
+def supporters(rows: list[dict], n: int = 12, f: dict | None = None) -> list[dict]:
+    """Donors who ticked "show my first name": first name, amount, currency, date, message.
+    A gift made for someone else (gift_for, e.g. a parent giving for their child) shows that
+    person's first name instead. With `f`, the matching donor's own gifts are left out: the
+    match line names them."""
     out, subs = [], set()
     for r in rows:
+        if f and is_match_payment(f, r):
+            continue
         if r.get("show_name") == "1" and _counts(r) and not (r.get("sub") and r["sub"] in subs):
             subs.add(r.get("sub") or None)
-            first = (r.get("donor_name") or "").strip().split(" ")[0]
+            first = ((r.get("gift_for") or "").strip() or (r.get("donor_name") or "").strip()).split(" ")[0]
             out.append({"name": first or "A supporter", "amount": float(r["amount"] or 0),
                         "currency": (r.get("currency") or "").upper(), "date": r.get("date") or "",
                         "message": r.get("message") or "", "monthly": bool(r.get("sub"))})
@@ -689,7 +726,7 @@ def page_html(f: dict, rows: list[dict], preview: str = "") -> str:
     ph = photo(f["fundraiser_id"])
     closed = status != "live" or ended(f)
     ends = f"Gifts close at the end of {_date(f['ends_on'])} (India time)." if f.get("ends_on") and not closed else ""
-    sup = supporters(rows) if f.get("show_supporters") == "1" else []
+    sup = supporters(rows, f=f) if f.get("show_supporters") == "1" else []
     return fundraiser_page.page_html(f, rows, totals(f, rows), sup, ph["updated_at"] or "x" if ph else None,
                                      closed, ends)
 

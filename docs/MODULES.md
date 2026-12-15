@@ -2378,6 +2378,16 @@ copied onto the payment, so `giving_india.handle_event` and `razorpay_api_import
 tie it to the page. Totals join to `donations`, excluding `NON_DONATION_TAGS` and
 `PENDING_SOURCES` (unlike `account_gifts.counts` they don't need an account yet).
 `matched = min(Σ min(gift, per_gift) × ratio, cap)`, computed per request, never stored.
+**Giving for someone (14 Dec 2026):** the ₹ forms (`giving_india` page and fundraiser pages) ask for the
+name "as on your PAN" plus an optional `gift_for`. `giving_india.check` / `_notes` carry it as
+`notes.gift_for`; `razorpay_api_import._notes_text` appends `· given for …`; the provisional receipt
+prints "Given for"; `fundraiser_gifts.gift_for` (GIFT_LATER_COLUMNS) is filled by `link_from_notes`,
+and `supporters()` shows its first name instead of the payer's. Razorpay has no payer name to pull
+(card `name` blank, UPI only `vpa`), so the form is the only source.
+`fundraisers.is_match_payment(f, row)` (14 Dec 2026): a gift whose `account_id` is the page's
+`match_account_id`, in a currency with a match, pays the match. `totals` leaves it out of `raised`,
+`donors` and the match, and reports it as `match_paid`; `supporters(rows, f=f)` skips it.
+`match_account_id` is set on the CRM form ("Matching donor's account") and must be an existing account.
 **RPCs:** `listFundraisers`, `getFundraiser` (in `_READ_OK`), `saveFundraiser(id, values)`
 (blank id = create as pending; edit merges only the fields sent; editing a non-pending page needs
 `can_approve`), `setFundraiserStatus` (needs `can_approve` = admins + Fundraising editors,
