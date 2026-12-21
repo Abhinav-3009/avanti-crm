@@ -10,6 +10,10 @@ The same funder or person sometimes enters twice — a hand-added account plus o
 email, or two spellings of a name. This view finds probable matches so each donor stays a single,
 complete record.
 
+## Where to find it
+
+**Duplicates** is in the left rail, under **Tasks**, for anyone who can edit. A contact page also tells you when that person may have a twin: a yellow **Possible duplicate** line under the name lists the other contacts with the same email or the same name, and **Review and merge** opens this page on its Contacts tab. Dismissing a group here removes the line too.
+
 ## How to use it
 
 1. Review the suggested **account**, **contact**, and **grant** duplicate groups.

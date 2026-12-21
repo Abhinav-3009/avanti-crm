@@ -87,6 +87,7 @@ SQLite `emails` and `account_events` tables: the owning account is `link_profile
 rule (account_id, else the first account name that resolves) and `counterparties()` drops our own
 and bank addresses, so tonight's rebuild files the mail the same way. Add-only; a failure is logged
 with its traceback and leaves the link saved (`assignContact` returns `emails: -1`).
+**Possible twins on the contact page (`contact_dupes.py`, Dec 2026).** `getContactFull` returns `dups`: the other members of any `getDuplicateContacts` group this contact is in (same primary email, or same `_name_sig`; dismissed pairs left out), so the contact page and the Duplicates page agree. Drawn by `apps_script/modules/contact_dupes.js` (`_cdupLine`). The Duplicates page is a rail row for editors (NAV `editor:true`). ~8 ms per call over ~4.4k contacts.
 **Goes by (`goes_by`, Nov 2026).** TEXT column, blank by default: the name a message greets the
 contact by when it isn't their first name ("Shar" for Bina Sethi). On the contact form, inline
 on the contact page (`_INLINE_EDIT["contact"]`, drawn by `apps_script/modules/contact_profile.js`),
