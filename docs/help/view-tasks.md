@@ -46,7 +46,7 @@ this default view.)*
 
 ## How to use it
 
-1. **Add a task / reminder** — the **+** quick action, or **+ Task** on an account page; tie it to an
+1. **Add a task / reminder** — **+ Task** at the top of this page, the **+** quick action, or **+ Task** on an account page; tie it to an
    account or contact so it shows in context there too. Once you pick an account, the **Grant** and
    **Contact** lists offer only that account's grants and people. After you save, the page stays
    where it was.
