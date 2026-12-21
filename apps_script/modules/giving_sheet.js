@@ -408,7 +408,16 @@ function _givingSheet(ctx){
 function _shGrant(id){var d=window._dashData,p=d&&d.pipeline,out=null;
   Object.keys(p||{}).forEach(function(e){(p[e].grants||[]).forEach(function(g){if(g.grant_id===id)out=g;});});return out;}
 // Redraw from the cached payload, holding the scroll position.
-function _shRedraw(){var y=window.scrollY;_dashView(window._dashData);window.scrollTo(0,y);}
+// Redraw the sheet in place: the page's scroll AND each lane's own sideways scroll. The sheets are
+// wider than the screen, so restoring only window.scrollY snapped every edit back to the first
+// column (FR call, 21 Dec 2026).
+function _shScrollers(){var o={};(document.querySelectorAll?document.querySelectorAll('table.gsheet'):[]).forEach(function(t){
+  var w=t.parentNode;if(w)o[t.getAttribute('data-lane')||'']=w;});return o;}
+function _shRedraw(){var y=window.scrollY,x={},b=_shScrollers();
+  Object.keys(b).forEach(function(k){x[k]=b[k].scrollLeft;});
+  _dashView(window._dashData);
+  var a=_shScrollers();Object.keys(x).forEach(function(k){if(a[k]&&x[k])a[k].scrollLeft=x[k];});
+  window.scrollTo(0,y);}
 // A stage change is the one edit that moves a row out of sight, so it offers Undo for 6 s.
 function _shUndoToast(msg,undo){
   var t=document.createElement('div');
