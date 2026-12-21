@@ -48,20 +48,53 @@ def year_of(d: _dt.date, entity: str) -> int:
     return (d.year + (1 if d.month >= 4 else 0)) % 100
 
 
+def renewals_by_id(grants: list) -> dict:
+    """{grant id: the live grant that renews it}. When two renew one grant, the later-created wins."""
+    out = {}
+    for g in sorted(grants, key=lambda g: str(g.get("created_at") or "")):
+        if _live(g) and g.get("renews_grant_id"):
+            out[g["renews_grant_id"]] = g
+    return out
+
+
 def renewed_ids(grants: list) -> set:
     """Grant ids that a live grant renews."""
-    return {g.get("renews_grant_id") for g in grants if _live(g) and g.get("renews_grant_id")}
+    return set(renewals_by_id(grants))
+
+
+# A committed grant's renewal, whenever it ends. needs_renewal adds the six-month window on top;
+# the Giving page's Committed sheet shows it for grants ending in the viewed year; the grant
+# page's renewal flags read it too. One definition, here.
+NOT_STARTED, STARTED, NOT_RENEWING = "not_started", "started", "not_renewing"
+
+
+def renewal_state(g: dict, renewed, f: dict | None = None) -> str:
+    """For a live committed grant with an end date (grant_funnel.bucket; pass `f`, a funnel(), in a
+    loop): NOT_RENEWING when marked Not renewing, STARTED when a live grant renews it (`renewed`:
+    renewed_ids or renewals_by_id), else NOT_STARTED. "" for any other grant."""
+    if not (_live(g) and _date(g.get("end_date")) and grant_funnel.bucket(g.get("status"), f) == "committed"):
+        return ""
+    if (g.get("no_renewal") or "") == "1":
+        return NOT_RENEWING
+    return STARTED if (g.get("grant_id") or "") in renewed else NOT_STARTED
 
 
 def needs_renewal(g: dict, renewed: set, today: _dt.date | None = None, f: dict | None = None) -> bool:
-    """Committed (grant_funnel.bucket; pass `f`, a funnel(), in a loop), ends within
-    RENEW_WINDOW_DAYS or has ended, no live grant renews it, and not marked Not renewing."""
+    """renewal_state is NOT_STARTED and the grant ends within RENEW_WINDOW_DAYS or has ended."""
     today = today or _dt.date.today()
     end = _date(g.get("end_date"))
-    return bool(_live(g) and grant_funnel.bucket(g.get("status"), f) == "committed" and end
-                and (end - today).days <= RENEW_WINDOW_DAYS
-                and (g.get("grant_id") or "") not in renewed
-                and (g.get("no_renewal") or "") != "1")
+    return bool(renewal_state(g, renewed, f) == NOT_STARTED and (end - today).days <= RENEW_WINDOW_DAYS)
+
+
+def renewal_brief(g: dict, renewals: dict, f: dict | None = None) -> dict | None:
+    """What the Committed sheet shows for one grant: its renewal state, the two-digit year it ends
+    in (year_of), and the renewing grant's id and stage when started. None when renewal_state is ""."""
+    st = renewal_state(g, renewals, f)
+    if not st:
+        return None
+    r = renewals.get(g.get("grant_id") or "") or {}
+    return {"state": st, "end_year": year_of(_date(g.get("end_date")), g.get("entity") or "AF India"),
+            "renewal_id": r.get("grant_id") or "", "renewal_status": r.get("status") or ""}
 
 
 def _amount(g: dict, yy: int) -> float:

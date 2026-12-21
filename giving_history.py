@@ -20,6 +20,8 @@ lacks, for the accounts the sheet shows (`account_ids`, sent by the page):
     priority, priority_reason, introduced_by, funder_interests   (cultivation.py)
   grants[gid]       {stage_since, in_stage_days} for open asks: days since the status last
                     changed (changelog, which starts in June 2026; else the creation date)
+  grants[id].renewal  a committed grant's renewal (grant_renewals.renewal_brief), for the Committed
+                     sheet's Renewal column
   renewals_missing  ending grants nobody has renewed (grant_renewals.missing), shown as faint
                     rows in the Pipeline of the year after they end
 """
@@ -139,11 +141,16 @@ def getGivingHistory(user, account_ids=None):
     with webdb._conn() as c:
         since = {r[0]: str(r[1] or "")[:10] for r in c.execute(
             "SELECT row_id, MAX(ts) FROM changelog WHERE table_name='grants' AND field='status' GROUP BY row_id")}
-    g_out = {}
+    g_out, f, renewals = {}, grant_funnel.funnel(), grant_renewals.renewals_by_id(grants)
     for g in grants:
-        if grant_funnel.bucket(g.get("status")) in ("pipeline", "cultivation"):
+        b = grant_funnel.bucket(g.get("status"), f)
+        if b in ("pipeline", "cultivation"):
             st = since.get(g.get("grant_id") or "") or str(g.get("created_at") or "")[:10]
             g_out[g.get("grant_id") or ""] = {"stage_since": st, "in_stage_days": _days(st, today) if st else None}
+        elif b == "committed":   # its renewal, for the Committed sheet's Renewal column
+            r = grant_renewals.renewal_brief(g, renewals, f)
+            if r:
+                g_out[g.get("grant_id") or ""] = {"renewal": r}
 
     step: dict = {}
     for t in sorted((t for t in webdb.rows("tasks") if task_states.is_open(t.get("status"))),

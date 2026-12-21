@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · Next year's renewals on the Committed sheet.** The Committed sheet has a new **Renewal** column. For each grant that ends in the year you're viewing, it shows whether next year's renewal is under way: **Not started**, **Started** with its stage, or **Not renewing**. Viewing FY27, you see which FY28 renewals still need starting. Before, they only appeared as faint rows in FY28's Pipeline. See [Giving](page:view-giving).
+
 **21 Dec 2026 · No task without an owner.** A task on an account with no FR POC used to have no owner, so it showed in nobody's list. Now a task without an assignee goes to its account's FR POC, and if there is none, to the team's default FR owner. An AI-raised task still goes to the inbox its email reached before that. Accounts keep a blank FR POC until someone sets one. See [Tasks](page:view-tasks).
 
 **21 Dec 2026 · Duplicates is back in the rail, and contact pages show possible twins.** **Duplicates** is now in the left rail under **Tasks**, for editors. Before, it was tucked away under Settings & cleanup. A contact page now shows a **Possible duplicate** line when another contact has the same email or name, with a link to review and merge them. See [Duplicates](page:view-duplicates).
