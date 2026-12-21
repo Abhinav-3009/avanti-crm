@@ -4537,13 +4537,8 @@ def getDonorFull(user, accId):
     _kbrow = webdb.one("donor_kb", "account_id", accId) or {}
     p["kb"] = {"facts": _kbrow.get("facts", "") or "", "updated": _kbrow.get("facts_updated_at", "") or "",
                "kb_status": p["account"].get("kb_status", "") or ""}
-    # Grant-cleanup to-dos for the overview (informational — the KB is no longer gated on this).
-    _codes = _budget_codes()
-    p["cleanup"] = [{"grant_id": g.get("grant_id"),
-                     "grant_name": g.get("grant_name") or g.get("grant_id") or "",
-                     "missing": _grant_completeness(g, _codes)["missing"]}
-                    for g in _grants_for_account(accId)
-                    if not _grant_completeness(g, _codes)["ok"]]
+    # Needs attention, grouped by grant: the flags Giving counts, each with its grant page box.
+    p["issues"] = grant_view.getAccountIssues(user, accId)
     p["cost_centres"] = _account_cost_centres(p["account"].get("account_name", ""))
     # All target asks for this account — one per entity (AF India / AF USA).
     p["target_gifts"] = sorted((t for t in webdb.rows("target_gifts") if t.get("account_id") == accId),
@@ -9396,7 +9391,7 @@ def _post_discord_channel(channel_id, message):
 # methods that take the user as first arg are wrapped; here is the whitelist
 RPC = {f.__name__: f for f in [
     webBootstrap, getDashboard, getPipeline, exportGivingView, getNeedsCounts, listDonors, listContacts,
-    getActivity, getTodos, getDonorProfile, getDonorFull, getContactProfile, getContactFull, getGrantFull, grant_view.getGrantPage,
+    getActivity, getTodos, getDonorProfile, getDonorFull, getContactProfile, getContactFull, getGrantFull, grant_view.getGrantPage, grant_view.getAccountIssues,
     getResearch, getDuplicateAccounts, getDuplicateContacts, getDuplicateGrants, listGrants, listBudgetLines, getInstitutions, getInstitutionFull, getFormConfig, saveRecord, assignContact, unassignContact, setArchived, mergeAccount, mergeContact, mergeInstitution, mergeGrant, setAccountInstitution, setContactInstitution, ignoreDuplicate, createTask, setTaskStatus,
     addReporting, addReportingSeries, updateReporting, updateReportingSeries, setReportingStatus, deleteReporting, deleteReportingSeries, reporting_inputs.setReportingInputs, account_domains.undoLearntDomains, contact_rescreen.rescreenRejectedContacts,
     setAccountTaskStatus, setAccountTaskOwner, concern_tasks.resolveConcern, getGrantMeetings, saveMeeting, setMeetingStatus, setMeetingDismissed, sendCalendarInvite, getTeam, saveTeamMember, suggestDiscordLinks, linkDiscordId,
@@ -9436,7 +9431,7 @@ RPC = {f.__name__: f for f in [
 # be here so the SPA can load for viewers.
 _READ_OK = {
     "webBootstrap", "getDashboard", "getPipeline", "getNeedsCounts", "getGivingHistory", "suggestRenewalLinks", "getAccountContactsBrief", "listDonors", "listFundraisers", "getFundraiser",
-    "listContacts", "getActivity", "getTodos", "getDonorProfile", "getDonorFull",
+    "listContacts", "getActivity", "getTodos", "getDonorProfile", "getDonorFull", "getAccountIssues",
     "getContactProfile", "getContactFull", "getGrantFull", "getGrantPage", "getGrantUtilised", "getGrantDisbursements", "getResearch",
     "getDuplicateAccounts", "getDuplicateContacts", "getInstitutions", "getInstitutionFull",
     "getFormConfig", "getChangelog", "getUsage", "listEvents", "getEventFull",
