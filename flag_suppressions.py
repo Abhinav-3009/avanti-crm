@@ -132,10 +132,11 @@ def snapshot(today: str | None = None) -> dict:
 
 
 def _covers(row: dict, res: dict) -> bool:
-    if _s(row.get("flag_code")) != res.get("code"):
-        return False
-    item = _s(row.get("item"))
-    return not item or item == _s(res.get("item"))
+    # A document's Not needed is stored once, as DOC-NEEDED, and covers today's DOC-MOU /
+    # DOC-BUDGET too (flag_decisions.ALIASES), so it holds whichever document rule is live.
+    import flag_decisions
+    return flag_decisions.covers(_s(row.get("flag_code")), _s(row.get("item")),
+                                 _s(res.get("code")), _s(res.get("item")))
 
 
 def kind_label(entity: str, donor_type: str) -> str:
@@ -180,6 +181,25 @@ def apply(results: list[dict], grant: dict, snap: dict | None) -> list[dict]:
         if d:
             res["switched_off"] = _off(d, "default")
     return results
+
+
+def covering(snap: dict | None, grant: dict, code: str, item: str) -> dict | None:
+    """The switch-off (as _off) that covers one item of a flag on this grant, or None: the grant's
+    own row first, then a default for its kind. For a rule that names several items in one result
+    (FIELDS-STAGE lists its blank fields) and must leave out the ones marked Not needed, and for
+    the Documents box, which shows each document's Not needed whether or not its rule runs."""
+    if not snap:
+        return None
+    import flag_decisions
+    probe = {"code": code, "item": item}
+    one = lambda r: flag_decisions.per_item(_s(r.get("flag_code")), _s(r.get("item")))  # noqa: E731
+    own = snap["by_grant"].get(_s(grant.get("grant_id")), [])
+    hit = next((r for r in own if one(r) and _covers(r, probe)), None)
+    if hit:
+        return _off(hit, "grant")
+    d = next((d for d in snap["defaults"] if one(d) and _default_fits(d, grant)
+              and _covers(d, probe)), None)
+    return _off(d, "default") if d else None
 
 
 def history(grant_id: str) -> list[dict]:
