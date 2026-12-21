@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · No task without an owner.** A task on an account with no FR POC used to have no owner, so it showed in nobody's list. Now a task without an assignee goes to its account's FR POC, and if there is none, to the team's default FR owner. An AI-raised task still goes to the inbox its email reached before that. Accounts keep a blank FR POC until someone sets one. See [Tasks](page:view-tasks).
+
 **21 Dec 2026 · Duplicates is back in the rail, and contact pages show possible twins.** **Duplicates** is now in the left rail under **Tasks**, for editors. Before, it was tucked away under Settings & cleanup. A contact page now shows a **Possible duplicate** line when another contact has the same email or name, with a link to review and merge them. See [Duplicates](page:view-duplicates).
 
 **21 Dec 2026 · Editing the Giving sheet no longer jumps back to the left.** The Giving sheets are wider than the screen. When you scrolled sideways and edited a cell, the sheet jumped back to its first column after the save. It now stays where you were, sideways and down. See [Giving](page:view-giving).
