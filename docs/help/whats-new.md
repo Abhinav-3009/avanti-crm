@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · Editing the Giving sheet no longer jumps back to the left.** The Giving sheets are wider than the screen. When you scrolled sideways and edited a cell, the sheet jumped back to its first column after the save. It now stays where you were, sideways and down. See [Giving](page:view-giving).
+
 **21 Dec 2026 · + Task on the Tasks page.** The Tasks page now has a **+ Task** button at the top, like **+ Account** and **+ Contact** on theirs. Before, the only way to add a task from there was the quick action in the left rail. After you save, the page stays where you were. See [Tasks](page:view-tasks).
 
 **21 Dec 2026 · A grant's money in one box, with its receipts.** The grant page's Money group now opens with **Committed and received**: four figures (**Committed**, **Received to date** with the 80G-receipted gifts, **Pending** with what is overdue, and **Scheduled**) over one table that sets the payout schedule against the gifts linked to the grant, in date order. **Link a gift ▾** on a payout ties a gift on the account to the grant, and **Link a receipt ▾** on a gift picks a scanned receipt from the archive or uploads one. The yearly amounts moved into the box as **Edit amounts by year…**, so the separate Budget by year and Disbursement schedule boxes are gone. For finance, **Gifts not linked to a grant** lists every gift that could pay a committed grant but is tied to none, with a **Link** button. See [Committed and received](page:committed-and-received).

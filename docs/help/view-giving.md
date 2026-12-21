@@ -156,7 +156,7 @@ Then, per tile:
 
 The sheet is wider than most screens. Scroll it sideways and the **Account** column stays where it
 is, so you always know whose row you are reading (with the select boxes on, they stay too). Every
-list in the CRM does the same.
+list in the CRM does the same. When you save an edit, the sheet stays scrolled where it was; it no longer jumps back to the first column.
 
 **Editing a cell.** Every value reads as plain text. Hover a row and the values you can change
 get a dotted underline; click one (or Tab to it and press Enter) and it becomes a dropdown, a
