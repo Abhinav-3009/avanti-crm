@@ -7141,7 +7141,7 @@ function renderNeedsPage(arg){
     key:'nd', rpc:'getTodos', grid:grid, extract:function(d){var it=_ndPrep((d&&d.items)||[],arg);setTimeout(_gtPaint,0);return it;},
     headerExtra:_ndModeSeg()+'<span id="gtSync"></span>',
     extraHtml:grid?_ndNewTaskBox:null,
-    title:'Tasks',
+    title:'Tasks', addButton:{label:'+ Task',table:'Tasks',onclick:"openForm('Tasks',null,function(){_routeKeep();})"},   // was only in the rail (FR call, 21 Dec 2026)
     subtitle:'Overdue: your tasks and reports past their date (Grid lets you fix them like a sheet). My focus: reports due in the next 14 days, your own tasks and meetings, and asks that are due. What the AI picked up from email and Discord is under Suggestions. “Later dates too” (in Filters) shows what is further out.',
     splitToolbar:true,   // 7 category tabs + the My/Everyone switch don't fit one strip
     selection:{id:function(r){return String(r._uid);}, actions:_taskBulkActions()},
