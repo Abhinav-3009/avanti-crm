@@ -1403,12 +1403,17 @@ config: each column has `h`, `tip`, `num`, `cur`, `a(A)` (the account row's cell
 row's cell; `R.k` is `grant` for a live grant in this lane, `hist` for one in another lane or an
 earlier one (`R.live` when it is still in play elsewhere: shown in full colour, and counted on the
 account's line as "1 other stage"), `ghost` for a renewal not started) and `t(rows)` (the lane total). Committed adds the issue counts (`_shIss`, over
-`_issueBuckets`), Last interaction and the needs slot. Cultivation is the 17 fields of the
-"Cultivation lead fields" sheet, one column each and in its order (`intro`, `owner`, `actor`, `stage`,
-`type`, `fc`, `pri`, `why`, `step`, `lastAt`, `since`, `interests`, `ask`, `close`, `decision`, `dm`,
-`inStage`); Pipeline is the same list in the same order, with `yearCols()` and Likely in place of
-`ask`. Every lane
-starts with the account's giving: **Giving till date** (`given[entity].total` on the account, and on
+`_issueBuckets`), Last interaction and the needs slot. The Cultivation lane lists accounts being
+worked before qualified leads (every ask at *Qualified lead*), under a heading row each, and its tile
+counts the two apart (`modules/cultivation_split.js`). Cultivation (the chases) is the 17 fields of
+the "Cultivation lead fields" sheet, one column each. Since 21 Dec 2026 the ones the FR team acts on
+come first (`step`, `owner`, `stage`, `pri`, `lastAt`, `since`, then `board`: the account's
+`board_poc`, carried by `getGivingHistory`, edited through `setInlineField`), then the giving columns, then the
+rest in the sheet's order (`intro`, `actor`, `type`, `fc`, `why`, `interests`, `ask`, `close`,
+`decision`, `dm`, `inStage`). Pipeline keeps the sheet's order (giving, then `intro`, `owner`,
+`actor`, `stage`, `type`, `fc`, `pri`, `why`, `step`, `lastAt`, `since`, `interests`), with
+`yearCols()` and Likely in place of `ask`. Committed and Pipeline
+start with the account's giving: **Giving till date** (`given[entity].total` on the account, and on
 a grant row its committed money up to the viewed year, `_shWonToDate`), then **Given** in the year
 before the viewed one and in the viewed one (`_shGivenIn`: `given[entity].by_fy`, which
 `giving_history.past_giving` buckets with `grant_renewals.year_of`; with no gifts recorded, the won
@@ -1435,8 +1440,11 @@ cards.
 (`_shHist`, keyed on the payload object). For each account: every live grant (`fy` = budgeted plus
 carry per two-digit year, `renews_grant_id`, term), **given** (`past_giving`: `account_gifts.counts`
 decides what counts, `fx.convert` into the entity's currency), **next_step** (soonest open task on
-the account by name or id, `task_states.is_open`, undated last), **last_heard** (an inbound email in
-the `activity` feed or a *held* `grant_meetings` row; outbound mail never counts),
+the account by name or id, `task_states.is_open`, undated last), **last_heard** (`last_heard.py`: the newest
+inbound email (`activity`, or `account_events` email) or WhatsApp (`account_events` whatsapp), note a
+person typed on the account or one of its contacts (`donor_notes`, `contact_notes`), or *held*
+`grant_meetings` row, with `last_heard_from` naming which; one aggregate query per table; our own
+messages, author `Avanti (sent)`, never count),
 **decision_maker** (`account_people` decision_maker, else lead) and the Cultivation fields. `grants`
 gives open asks their `in_stage_days` (latest status change in `changelog`, else `created_at`; the
 log starts 2026-06-24). `renewals_missing` is `grant_renewals.missing`. The Cultivation account

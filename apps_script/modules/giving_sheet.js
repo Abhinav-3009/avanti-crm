@@ -36,7 +36,7 @@ if(typeof document!=='undefined'&&document.head)document.head.insertAdjacentHTML
   'table.gsheet tr.gkid td{padding-top:3px;padding-bottom:3px;font-size:12px;border-bottom-color:#f4f4f5}'+
   'table.gsheet tr.gkid td.gname{max-width:14rem;padding-left:2rem;background-image:linear-gradient(#d4d4d8,#d4d4d8)!important;background-size:1px 100%!important;background-repeat:no-repeat!important;background-position:15px 0!important}'+
   'table.gsheet .gterm{font-size:11px;color:#a1a1aa;margin-left:6px}'+
-  'table.gsheet .gcur{background:#f6f6f2}table.gsheet tr.gtotal td{background:#fafaf7;font-size:12px;font-weight:600;color:#52525b;padding-top:4px;padding-bottom:6px}table.gsheet tr.glane td{background:#fafaf7;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#71717a;padding-top:9px;padding-bottom:7px}'+
+  'table.gsheet .gcur{background:#f6f6f2}table.gsheet tr.gtotal td{background:#fafaf7;font-size:12px;font-weight:600;color:#52525b;padding-top:4px;padding-bottom:6px}table.gsheet tr.glane td{background:#fafaf7;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#71717a;padding-top:9px;padding-bottom:7px}table.gsheet tr.gcultgrp td{background:#fff;font-size:12px;font-weight:600;color:#52525b;padding-top:10px;padding-bottom:4px;border-bottom:1px solid #e4e4e7}'+
   'table.gsheet .gname{max-width:9.5rem;overflow:hidden;text-overflow:ellipsis}table.gsheet .gcode{max-width:10rem;overflow:hidden;text-overflow:ellipsis;color:#52525b}table.gsheet .giss{text-align:right;min-width:2.4rem}'+
   'table.gsheet .gpoc{max-width:5rem;overflow:hidden;text-overflow:ellipsis}'+
   'table.gsheet .gneeds{min-width:3.2rem!important}'+
@@ -111,6 +111,9 @@ function _shCell(ev){
   if(td.querySelector('select,input,textarea'))return true;   // its editor is open: stay on the page
   var el=td.querySelector('.she');if(!el)return false;
   el.click();return true;}
+
+// What the Last interaction date was (giving_history last_heard_from, set by last_heard.py).
+function _shHeardTip(src){return {meeting:'Meeting held',note:'Note written up',whatsapp:'WhatsApp from them'}[src]||'Email from them';}
 
 function _shAmt(r,i,yy,cur,edit){
   var v=r.v[i],shown=v?esc(money(v,cur)):'';
@@ -261,7 +264,8 @@ function _shCols(lane,c){
      a:function(A){if(!X)return wait;var v=_shGivenIn(A,c.ent,yy);if(!v)return '';
        return _shMoney(v,cur,_shGiven(A,c.ent)?'text-zinc-700':'text-zinc-500')+(_shGiven(A,c.ent)?'':' <span class="text-[10px] text-zinc-400">grants</span>');},
      g:function(){return '';},t:function(rows){return rows.reduce(function(s,A){return s+_shGivenIn(A,c.ent,yy);},0);}};};
-  // The account's giving comes first on every tile, right after its name (Dec 2026).
+  // The account's giving comes right after its name on Committed and Pipeline (Dec 2026);
+  // Cultivation puts the columns a chase is worked from before it.
   var giving=[given,givenYr(0),givenYr(1)];
   var type=cols[0],fc=cols[1],owner=cols[2],stage=cols[3];
   // Account-level cells read the account's history (giving_history); '…' until it lands.
@@ -273,6 +277,9 @@ function _shCols(lane,c){
   // each. Introduced by, Priority, its reason and Funder interests are set on the account page's
   // Cultivation card; the next step and its owner are the account's soonest open task.
   var intro={h:'Introduced by',tip:'Who brought us to this funder. Click to edit.',cls:'ctxt',a:acc(function(x,A){return ae(A,'introduced_by',txt(x.introduced_by));}),g:none};
+  // Board POC: the board member who sponsors the account (a staff id, a name, or a pair; _who names them).
+  var board={h:'Board POC',tip:'The board member who sponsors this account. Click to edit.',
+     a:acc(function(x,A){return ae(A,'board_poc',x.board_poc?txt(_who(x.board_poc)):'');}),g:none};
   var actor={h:'Next action owner',tip:'Who does the next step: the assignee of the soonest open task',
      a:acc(function(x,A){return ae(A,'task',x.next_step&&x.next_step.assignee?txt(_who(x.next_step.assignee)):'');}),g:none};
   var pri={h:'Priority',tip:'How much we want this funder: H / M / L. Click to edit.',
@@ -281,8 +288,8 @@ function _shCols(lane,c){
      a:acc(function(x,A){return ae(A,'priority_reason',txt(x.priority_reason,'text-zinc-500 text-xs'));}),g:none};
   var step={h:'Next step',tip:'The soonest open task on this account, with its due date (red when late). Click to open it, or to add one.',cls:'cstep',
      a:function(A){return A.x?ae(A,'task',_askStep(A.x.next_step)):(X?_askStep(null):wait);},g:none};
-  var lastAt={h:'Last interaction',tip:'The last real two-way contact: an email from them, or a meeting held. An email we sent with no reply does not count.',
-     a:acc(function(x){return x.last_heard?'<span title="'+esc(x.last_heard_from==='meeting'?'Meeting held':'Email from them')+'">'+esc(_shDate(x.last_heard))+'</span>':'<span class="text-zinc-400 text-xs" title="No email from them in the recent feed and no meeting held">never</span>';}),g:none};
+  var lastAt={h:'Last interaction',tip:'The last real contact: an email or WhatsApp from them, a note written up on the account or one of its contacts, or a meeting held. What we sent with no reply does not count.',
+     a:acc(function(x){return x.last_heard?'<span title="'+esc(_shHeardTip(x.last_heard_from))+'">'+esc(_shDate(x.last_heard))+'</span>':'<span class="text-zinc-400 text-xs" title="No email or WhatsApp from them, no note and no meeting held">never</span>';}),g:none};
   var since={h:'Days since',num:1,tip:'Days since the last interaction; amber past 90',
      a:acc(function(x){return x.last_heard?_askDays(x.last_heard_days,90):'';}),g:none};
   var interests={h:'Funder interests',tip:'What they fund: geography, theme, grade, ticket size. Click to edit.',cls:'ctxt',
@@ -298,13 +305,14 @@ function _shCols(lane,c){
      g:function(R){return R.k==='grant'?ed(R,'decision_date',esc(_shDate(R.g.decision_date))):'';}};
   // Committed: the last interaction as one cell, date and days (Dec 2026).
   var heard={h:'Last interaction',tip:lastAt.tip,
-     a:acc(function(x){return x.last_heard?'<span class="text-zinc-500 text-xs" title="'+esc(x.last_heard_from==='meeting'?'Meeting held':'Email from them')+'">'+esc(_shDate(x.last_heard))+'</span> '+_askDays(x.last_heard_days,90):'<span class="text-zinc-400 text-xs">never</span>';}),g:none};
+     a:acc(function(x){return x.last_heard?'<span class="text-zinc-500 text-xs" title="'+esc(_shHeardTip(x.last_heard_from))+'">'+esc(_shDate(x.last_heard))+'</span> '+_askDays(x.last_heard_days,90):'<span class="text-zinc-400 text-xs">never</span>';}),g:none};
   if(lane==='committed'){
     cols=giving.concat(cols).concat(yearCols()).concat(_ISS_KEYS.map(function(k){return {h:{docs:'Docs',overdue:'Overdue',other:'Other'}[k[0]],num:1,tip:k[1],cls:'giss',
       a:function(A){return _shIss(A.gs.map(function(r){return r.g;}),k[0]);},g:function(R){return R.k==='grant'?_shIss([R.g],k[0]):'';}};}))
       .concat([heard,{h:'',a:function(A){return A.aid?_needsSlot(A.aid,(c.counts||{})[A.aid]||0):'';},g:none}]);
   }else if(lane==='pipeline'){
-    // The same lead fields in the same order as Cultivation; the ask is the three years (the
+    // The Cultivation lead fields in the lead sheet's order (Cultivation itself puts the daily
+    // ones first since 21 Dec 2026); the ask is the three years (the
     // year before, the viewed year, the year after) with its likelihood, in place of one amount.
     var likely={h:'Likely',tip:'Likelihood the ask lands',a:function(A){var o=one(A,function(R){return ed(R,'likelihood',esc(R.g.likelihood||''));});return o!==null?o:esc(A.lead?A.lead.g.likelihood||'':'');},
        g:function(R){return R.k==='grant'?ed(R,'likelihood',esc(R.g.likelihood||'')):'';}};
@@ -314,7 +322,11 @@ function _shCols(lane,c){
     cols=giving.concat([intro,owner,actor,stage,type,fc,pri,why,step,lastAt,since,interests]).concat(yearCols())
       .concat([likely,pclose,decision,dm,inStage]);
   }else{
-    // In the sheet's order.
+    // Chases (21 Dec 2026, the FR team): the columns they act on every day come first, right
+    // after Account: Next step, FR owner, Stage, Priority, Last interaction (and its Days since),
+    // and Board POC, added back the same day.
+    // Then everything else in its earlier order, the giving columns first. Pipeline keeps the
+    // lead sheet's order for now.
     var askI=function(A){return A.v[1]?1:(A.v[2]?2:1);};
     var ask={h:'Potential ask',num:1,cur:1,tip:'What we expect to ask, in the year we expect it: '+c.labs[1]+', else '+c.labs[2],
        a:function(A){var i=askI(A);return A.one?_shAmt(A.one,i,c.yrs[i],cur,c.edit):_shMoney(A.v[i],cur,'text-teal-700');},
@@ -323,7 +335,7 @@ function _shCols(lane,c){
     var close={h:'Expected closure',tip:'The year the ask sits in. Move the amount to another year to change it.',
        a:function(A){var i=askI(A);return A.v[i]?'<span class="text-zinc-600">'+esc(c.labs[i])+'</span>':'';},
        g:function(R){var i=R.v[1]?1:(R.v[2]?2:0);return R.k==='grant'&&R.v[i]?esc(c.labs[i]):'';}};
-    cols=giving.concat([intro,owner,actor,stage,type,fc,pri,why,step,lastAt,since,interests,ask,close,decision,dm,inStage]);
+    cols=[step,owner,stage,pri,lastAt,since,board].concat(giving,[intro,actor,type,fc,why,interests,ask,close,decision,dm,inStage]);
   }
   return cols;}
 
@@ -340,6 +352,8 @@ function _givingSheet(ctx){
       rows.push({k:'ghost',lane:'pipeline',id:m.grant_id,g:m,aid:m.account_id,acct:m.account,type:m.grant_type,poc:'',v:[0,0,0],last:m.last_amount});});
     if(!rows.length&&ctx.lanes.length>1)return;
     var accts=_shAccounts(rows,X,ctx.ent,yrs,L.lane),cols=_shCols(L.lane,c);
+    // Cultivation: being worked first, then the qualified leads (modules/cultivation_split.js).
+    var cs=L.lane==='cultivation'?_cultOrder(accts):null;if(cs)accts=cs.accts;
     window._shLaneAids[L.lane]=accts.map(function(a){return a.aid;}).filter(Boolean);
     var nCol=cols.length+1+(ctx.sel?1:0);
     h+='<div class="card ring-soft mb-4 overflow-hidden"><div class="overflow-x-auto scroll-thin"><table class="modern no-sort gsheet" data-lane="'+L.lane+'" data-freeze="'+(ctx.sel?2:1)+'"><thead><tr>'+
@@ -355,7 +369,8 @@ function _givingSheet(ctx){
     if(cols.some(function(k){return k.t;}))
       h+='<tr class="gtotal">'+(ctx.sel?'<td></td>':'')+'<td>Total</td>'+
         cols.map(function(k){var v=k.t?k.t(accts):0;return '<td class="'+(k.num?'text-right num':'')+(k.cur?' gcur':'')+'">'+(v?esc(money(v,ctx.cur)):'')+'</td>';}).join('')+'</tr>';
-    accts.forEach(function(A){
+    accts.forEach(function(A,i){
+      h+=_cultHead(cs,i,nCol);
       // Expandable when there is more than the row already shows: a second grant, an earlier one, a renewal to start.
       var open=!!exp[A.aid],canOpen=A.aid&&(A.gs.length+A.ghosts.length+A.hist.length>(A.one&&A.one.k==='grant'?1:0));
       var ids=A.gs.map(function(r){return r.id;}).filter(Boolean).join(',');
