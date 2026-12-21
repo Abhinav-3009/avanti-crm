@@ -70,6 +70,10 @@ this default view.)*
   arrived in**.
 - A **Transfer** you make always wins over both. Tasks someone added by hand keep the assignee
   they were given; change it on the task.
+- **No task is left without an owner.** A task added without an assignee goes to its account's FR
+  POC. If the account has no FR POC either (and, for an AI-raised task, no inbox to go by), it goes
+  to the team's default FR owner, set by an admin. This fills the task's owner only: the account
+  still shows a blank FR POC until someone sets one.
 
 ## When to use it
 

@@ -88,6 +88,9 @@ rule (account_id, else the first account name that resolves) and `counterparties
 and bank addresses, so tonight's rebuild files the mail the same way. Add-only; a failure is logged
 with its traceback and leaves the link saved (`assignContact` returns `emails: -1`).
 **Possible twins on the contact page (`contact_dupes.py`, Dec 2026).** `getContactFull` returns `dups`: the other members of any `getDuplicateContacts` group this contact is in (same primary email, or same `_name_sig`; dismissed pairs left out), so the contact page and the Duplicates page agree. Drawn by `apps_script/modules/contact_dupes.js` (`_cdupLine`). The Duplicates page is a rail row for editors (NAV `editor:true`). ~8 ms per call over ~4.4k contacts.
+
+**Task owner (`task_owner.py`, Dec 2026).** One rule for who owns a task: the caller's pick, then the account's FR POC, then org config `default_fr_poc` (a team_id; ignored and logged if it is not an active member). Used by `saveRecord` on Tasks (fills a blank assignee on create and edit), `_grant_owner` (ops POC first), the KB-cleanup tasks, `_effective_owner` (transfer, FR POC, inbox, owner stored at reconcile, then the default) and `getTodos` for hand-made tasks. It never writes `accounts.fr_poc`.
+
 **Goes by (`goes_by`, Nov 2026).** TEXT column, blank by default: the name a message greets the
 contact by when it isn't their first name ("Shar" for Bina Sethi). On the contact form, inline
 on the contact page (`_INLINE_EDIT["contact"]`, drawn by `apps_script/modules/contact_profile.js`),

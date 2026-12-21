@@ -38,7 +38,7 @@ import grant_guards as _gg, grant_mou_utilised as _gmu, grant_fcra  # grant-code
 import apierrors as _apierrors, account_names, save_fields  # save_fields: what saveRecord writes, loud on the rest
 import reporting_inputs, org_config   # org_config: private per-org values (org_config.py)
 import task_states   # which task / reporting statuses are closed; Cancelled (5 Dec 2026)
-import calendar_ingest, contact_rescreen, form_cascade, email_rekey, contact_dupes  # calendar → meetings + attendees; gate rescreen; Tasks-form cascade; a linked contact's mail follows
+import calendar_ingest, contact_rescreen, form_cascade, email_rekey, contact_dupes, task_owner  # calendar → meetings + attendees; gate rescreen; Tasks-form cascade; a linked contact's mail follows
 import account_domains                  # save an account's domain learnt from its contacts
 import compliance as _compliance       # Compliance → Agreements: docs + reporting, grant by grant
 import concern_tasks                 # Giving's AI donor concern as a closable task (store 'concern')
@@ -720,9 +720,9 @@ def _grant_fr_poc(g, name2poc=None) -> str:
 
 
 def _grant_owner(grant_id) -> str:
-    """Task owner for a grant: its ops POC, else the account's FR POC."""
+    """Task owner for a grant: its ops POC, else the account's FR POC, else the org default (task_owner)."""
     g = next((x for x in _rows("grants") if x.get("grant_id") == grant_id), {})
-    return g.get("ops_poc") or _grant_fr_poc(g) or ""
+    return task_owner.resolve(g.get("ops_poc"), _grant_fr_poc(g))
 
 
 def ingestCalendar(user="system"):
@@ -3234,7 +3234,7 @@ def flagKbGaps(user, apply=False):
             title = f"KB cleanup: {gname} — add {', '.join(miss)}"
             if len(title) > 190:
                 title = title[:187] + "..."
-            assignee = (a.get("fr_poc") or "").strip()
+            assignee = task_owner.resolve(a.get("fr_poc"))
             notes = (f"Auto-flagged to unlock {a.get('account_name')}'s KB. Grant {g.get('grant_id')} is "
                      f"missing: {', '.join(miss)}. Locate/upload the grant's docs in Drive and set the link "
                      f"fields (MoU, proposal, budget, reports) plus the cost centre on the grant - it "
@@ -3890,13 +3890,11 @@ def _mailbox_initials_map():
 
 def _effective_owner(t, slugmap, poc=""):
     """Owner of an L4 task: a manual transfer (owner_override), else the account's CURRENT
-    FR POC (`poc`), else the inbox it arrived in, else the owner baked in at reconcile.
-    FR POC beat the inbox from 9 Dec 2026: inbox-first sent 106 open tasks past their FR POC."""
-    ov = (t.get("owner_override") or "").strip()
-    if ov or poc:
-        return ov or poc
+    FR POC (`poc`), else the inbox it arrived in, else the owner baked in at reconcile, else the
+    org default (task_owner). FR POC beat the inbox from 9 Dec 2026: inbox-first sent 106 open
+    tasks past their FR POC."""
     mb = (t.get("mailbox") or "").strip().lower()
-    return (slugmap.get(mb) if mb else "") or (t.get("owner") or "")
+    return task_owner.resolve(t.get("owner_override"), poc, slugmap.get(mb) if mb else "", t.get("owner"))
 
 
 def _account_attended_events():
@@ -3963,7 +3961,7 @@ def getTodos(user, accId=""):
             continue
         items.append(_todo_item(
             "tasks", task_id=t.get("task_id"), account_name=t.get("account", ""),
-            owner=t.get("assignee") or name2poc.get(t.get("account"), ""),
+            owner=task_owner.resolve(t.get("assignee"), name2poc.get(t.get("account"), "")),
             text=t.get("title", ""), deadline=t.get("deadline", ""),
             evidence=t.get("notes", ""), source="manual", status=t.get("status", "")))
     # Tracked follow-ups (from the daily summary) surfaced as web tasks.
@@ -5838,10 +5836,8 @@ def saveRecord(user, payload):
     if table == "Contacts":   # the picker's contact id, or a typed name → one contact (made if new)
         fields["partner_id"] = partner_links.resolve(fields.get("partner_id"), fields.get("account", ""), user, rowid)
         fields["ea_to_contact_id"] = ea_links.resolve(fields.get("ea_to_contact_id"), rowid)   # whom they assist
-    if tbl == "tasks":
-        fields.setdefault("status", "Open")
-        if not fields.get("status"):
-            fields["status"] = "Open"
+    if tbl == "tasks":   # Open by default, and never ownerless (task_owner: account FR POC, else org default)
+        fields["status"], fields["assignee"] = fields.get("status") or "Open", task_owner.for_task(fields.get("assignee"), fields.get("account"))
     if tbl == "comms_engagements":
         # 'account' is the ref display (name); store the canonical account_id alongside
         # so the donor page (keyed by account_id) and the classifier agree. Stamp the
