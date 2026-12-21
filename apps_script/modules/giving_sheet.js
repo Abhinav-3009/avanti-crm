@@ -307,7 +307,7 @@ function _shCols(lane,c){
   var heard={h:'Last interaction',tip:lastAt.tip,
      a:acc(function(x){return x.last_heard?'<span class="text-zinc-500 text-xs" title="'+esc(_shHeardTip(x.last_heard_from))+'">'+esc(_shDate(x.last_heard))+'</span> '+_askDays(x.last_heard_days,90):'<span class="text-zinc-400 text-xs">never</span>';}),g:none};
   if(lane==='committed'){
-    cols=giving.concat(cols).concat(yearCols()).concat(_ISS_KEYS.map(function(k){return {h:{docs:'Docs',overdue:'Overdue',other:'Other'}[k[0]],num:1,tip:k[1],cls:'giss',
+    cols=giving.concat(cols).concat(yearCols()).concat([_crCol(c,GX,X,wait)]).concat(_ISS_KEYS.map(function(k){return {h:{docs:'Docs',overdue:'Overdue',other:'Other'}[k[0]],num:1,tip:k[1],cls:'giss',
       a:function(A){return _shIss(A.gs.map(function(r){return r.g;}),k[0]);},g:function(R){return R.k==='grant'?_shIss([R.g],k[0]):'';}};}))
       .concat([heard,{h:'',a:function(A){return A.aid?_needsSlot(A.aid,(c.counts||{})[A.aid]||0):'';},g:none}]);
   }else if(lane==='pipeline'){

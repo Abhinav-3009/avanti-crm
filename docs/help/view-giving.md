@@ -146,7 +146,7 @@ The tiles share their first columns and then each shows what matters at its stag
 
 Then, per tile:
 
-- **Committed**: **Docs · Overdue · Other**, the issues of the account's grants as three counts
+- **Committed**: **Renewal**, for grants that end in the year you picked: **Not started** (amber: no renewal linked yet), **Started** with the renewal's stage (click it to open the renewal), or **Not renewing**. On the account row, the most urgent of its grants, or *1 of 2 not started*. Grants ending in a later year leave it blank. Then **Docs · Overdue · Other**, the issues of the account's grants as three counts
   (see below), **Last interaction** (when they last wrote to us, on email or WhatsApp, or we met or called them, and days since) and the account's
   open needs (*6 needs*, click to open the account).
 - **Pipeline**: the same columns as Cultivation, in the same order (see the next section), except

@@ -91,6 +91,8 @@ with its traceback and leaves the link saved (`assignContact` returns `emails: -
 
 **Task owner (`task_owner.py`, Dec 2026).** One rule for who owns a task: the caller's pick, then the account's FR POC, then org config `default_fr_poc` (a team_id; ignored and logged if it is not an active member). Used by `saveRecord` on Tasks (fills a blank assignee on create and edit), `_grant_owner` (ops POC first), the KB-cleanup tasks, `_effective_owner` (transfer, FR POC, inbox, owner stored at reconcile, then the default) and `getTodos` for hand-made tasks. It never writes `accounts.fr_poc`.
 
+**Renewal state (`grant_renewals.renewal_state`, Dec 2026).** One definition of a committed grant's renewal: `not_renewing` (no_renewal="1"), `started` (a live grant renews it, `renewals_by_id`) or `not_started`. `needs_renewal` is `not_started` inside the six-month window (the Renewal not started flag). `renewal_brief` adds the year it ends (`year_of`) and the renewing grant's id and stage; `getGivingHistory` sends it as `grants[id].renewal` for committed grants, and `apps_script/modules/committed_renewal.js` draws the Committed sheet's Renewal column for grants ending in the viewed year.
+
 **Goes by (`goes_by`, Nov 2026).** TEXT column, blank by default: the name a message greets the
 contact by when it isn't their first name ("Shar" for Bina Sethi). On the contact form, inline
 on the contact page (`_INLINE_EDIT["contact"]`, drawn by `apps_script/modules/contact_profile.js`),
