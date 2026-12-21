@@ -131,7 +131,7 @@ contacts are done first; older ones are worked through a few dozen a night. Addr
   the **organisation / account** field so their email rolls up correctly.
 - A person you expected to be auto-added and wasn't may have been screened out. Add them by hand —
   that sticks, and the screen never removes an existing contact.
-- Two entries for the same person → merge in [Duplicates](page:view-duplicates).
+- Two entries for the same person → merge in [Duplicates](page:view-duplicates). A **Possible duplicate** line on the contact page names the twin.
 
 ## Related
 

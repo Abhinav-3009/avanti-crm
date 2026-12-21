@@ -1424,6 +1424,7 @@ var NAV=[
   {key:'institutions',label:'Institutions',icon:icon('bank')},
   {key:'events',label:'Events',    icon:icon('cal')},
   {key:'needs', label:'Tasks',     icon:icon('check')},
+  {key:'dups',  label:'Duplicates',icon:icon('merge'), editor:true},   // was off the rail; editors merge (FR call, 21 Dec 2026)
   {section:'Comms'},
   {key:'comms-plan',label:'Plan & deliverables',icon:icon('log')},
   {key:'comms',label:'Field stream',icon:icon('photo')},
@@ -1444,7 +1445,6 @@ var NAV=[
   {key:'settings',label:'Settings & cleanup',icon:icon('gear')},
   // Occasional pages — collapsed off the rail behind Settings & cleanup, but kept in NAV so ⌘K
   // still finds each by name (hideInRail = don't render as a rail row).
-  {key:'dups',  label:'Duplicates',icon:icon('merge'), hideInRail:true},
   {key:'bin',   label:'Bin',       icon:icon('bin'), hideInRail:true},
   {key:'changelog',label:'Edit log',icon:icon('log'), hideInRail:true},
   {key:'team', label:'Team', icon:icon('users'), admin:true, hideInRail:true},
@@ -1474,7 +1474,7 @@ function icon(n){var P={
   return '<svg class="w-4 h-4 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+P[n]+'</svg>';}
 function renderNav(){var h='',first=true;
   NAV.forEach(function(n){
-    if(n.admin && !(window.ME&&ME.can_admin)) return;   // admin-only nav (Team)
+    if((n.admin && !(window.ME&&ME.can_admin))||(n.editor && !_canEdit())) return;   // admin-only (Team); editor-only (Duplicates)
     if(n.perm && !(window.ME&&ME[n.perm])) return;        // e.g. Lists: admins + Fundraising
     if(n.hideInRail) return;   // occasional pages live under Settings & cleanup, not the rail (still in ⌘K)
     if('section' in n){
@@ -4110,7 +4110,7 @@ function renderContactDetail(cid){busy();run('getContactFull',[cid],function(p){
     acctCell+
     (c.job_title?' <span>·</span> <span>'+esc(c.job_title)+'</span>':'')+
     ((p.institution&&p.institution.name)?' <span>·</span> <span class="text-teal-700 cursor-pointer hover:underline" onclick="go(\'institution\',\''+esc(p.institution.id)+'\')">'+esc(p.institution.name)+' <span class="text-zinc-400 font-normal">(institution)</span></span>':(c.organisation?' <span>·</span> <span>'+esc(c.organisation)+'</span>':''))+
-    '</div></div></div></div>';
+    '</div></div></div></div>'+(window._cdupLine?_cdupLine(p):'');   // possible twins (modules/contact_dupes.js)
   // 2-col header card
   h+='<div class="card ring-soft p-5 mb-4"><div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3 text-sm">';
   function row(k,v){return '<div><div class="text-xs uppercase tracking-wider text-zinc-500 font-semibold mb-0.5">'+k+'</div><div class="text-zinc-900">'+v+'</div></div>';}

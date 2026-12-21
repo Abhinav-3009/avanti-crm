@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · Duplicates is back in the rail, and contact pages show possible twins.** **Duplicates** is now in the left rail under **Tasks**, for editors. Before, it was tucked away under Settings & cleanup. A contact page now shows a **Possible duplicate** line when another contact has the same email or name, with a link to review and merge them. See [Duplicates](page:view-duplicates).
+
 **21 Dec 2026 · Editing the Giving sheet no longer jumps back to the left.** The Giving sheets are wider than the screen. When you scrolled sideways and edited a cell, the sheet jumped back to its first column after the save. It now stays where you were, sideways and down. See [Giving](page:view-giving).
 
 **21 Dec 2026 · + Task on the Tasks page.** The Tasks page now has a **+ Task** button at the top, like **+ Account** and **+ Contact** on theirs. Before, the only way to add a task from there was the quick action in the left rail. After you save, the page stays where you were. See [Tasks](page:view-tasks).

@@ -38,7 +38,7 @@ import grant_guards as _gg, grant_mou_utilised as _gmu, grant_fcra  # grant-code
 import apierrors as _apierrors, account_names, save_fields  # save_fields: what saveRecord writes, loud on the rest
 import reporting_inputs, org_config   # org_config: private per-org values (org_config.py)
 import task_states   # which task / reporting statuses are closed; Cancelled (5 Dec 2026)
-import calendar_ingest, contact_rescreen, form_cascade, email_rekey  # calendar → meetings + attendees; gate rescreen; Tasks-form cascade; a linked contact's mail follows
+import calendar_ingest, contact_rescreen, form_cascade, email_rekey, contact_dupes  # calendar → meetings + attendees; gate rescreen; Tasks-form cascade; a linked contact's mail follows
 import account_domains                  # save an account's domain learnt from its contacts
 import compliance as _compliance       # Compliance → Agreements: docs + reporting, grant by grant
 import concern_tasks                 # Giving's AI donor concern as a closable task (store 'concern')
@@ -4864,7 +4864,7 @@ def getContactFull(user, cid):
     p["activity"] = getActivity(user, cid)
     p["events"] = _events_for({cid})
     p["donations"] = getContactDonations(user, cid)
-    p["lists"], p["ea"] = _contact_list_names(cid), ea_links.for_contact(cid, p["contact"])   # mailing-list chips; whose EA / their EAs
+    p["lists"], p["ea"], p["dups"] = _contact_list_names(cid), ea_links.for_contact(cid, p["contact"]), contact_dupes.for_contact(cid)   # list chips; EAs; possible twins
     # each tagged account name → id, so the chips link (id "" = no such account: muted, not a dead link)
     _n2id = {a.get("account_name"): a.get("account_id") for a in _rows("accounts")}
     p["accounts"] = [{"name": nm, "id": _n2id.get(nm, "")} for nm in _acct_names(p["contact"])]
