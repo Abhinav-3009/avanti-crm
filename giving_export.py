@@ -3,9 +3,12 @@
 Owns two things only that export needs:
 
   - the entity's fiscal calendar — which `fyNN_amount` column IS "this year", and what
-    a human calls it. AF India books grants on the fiscal year (Apr-Mar, current = FY27
-    = fy27); AF USA books on the calendar year (current = CY2026 = fy26), so USA is one
-    column behind India. Mirrors getPipeline's `_gyear`.
+    a human calls it. AF India books grants on the fiscal year (Apr-Mar: FY27 = fy27 =
+    2026-04-01..2027-03-31); AF USA books on the calendar year (2026 = fy26), so between
+    January and March USA and India read the same column and from April USA is one
+    column behind. "This year" is worked out from `today()`, never typed in: the old
+    literals (26/27 here, 2026 date windows in server._giving_maps) silently showed zero
+    current-year giving each January and April until someone edited the code.
 
   - the FUNDS AVAILABLE columns, one per year from the viewed one forward:
 
@@ -20,6 +23,7 @@ Owns two things only that export needs:
 A year's cell is left BLANK when the grant has neither half for it, so the out-years
 don't fill the sheet with zeros that look like real planning figures.
 """
+import datetime as _dt
 import re
 
 # The last year the grants table has columns for (webdb.HUMAN_DDL amounts run fy21-fy32,
@@ -39,7 +43,8 @@ def _num(v) -> float:
 
 
 # The Giving view looks back any number of years, and ONE year ahead: back = NEXT (-1) is
-# FY28 for AF India and calendar 2027 for AF USA (which books 2027 in fy27_amount). That is
+# the year after the current one (in Dec 2026: FY28 for AF India, calendar 2027 = fy27 for
+# AF USA). That is
 # where a gift committed for next year lives — a pledge toward a centre opening in 2028 — and
 # without it the money was on the grant but on no screen. One year, not more: further out the
 # grants carry long-tail instalments that belong on the grant page, not a year's funnel.
@@ -54,10 +59,35 @@ def view_back(back) -> int:
         return 0
 
 
+def today() -> _dt.date:
+    """The date every Giving view treats as now. One function, so the grant column, the
+    donation windows and the labels can never disagree about the year, and so a test can
+    pin the date (tests/conftest.py does, for the whole suite)."""
+    return _dt.date.today()
+
+
+def current_year(entity, on: _dt.date | None = None) -> int:
+    """The two-digit fyNN year that is current for the entity on `on` (default today()).
+    AF USA: the calendar year. AF India: the fiscal year, named by the March it ends in."""
+    d = on or today()
+    if (entity or "AF India") == "AF USA":
+        return d.year % 100
+    return (d.year + 1 if d.month >= 4 else d.year) % 100
+
+
 def year_of(entity, back=0) -> int:
     """The two-digit fyNN year a Giving view is looking at. `back` shifts N years earlier
     (negative = later: NEXT is the year after the current one)."""
-    return (26 if (entity or "AF India") == "AF USA" else 27) - int(back or 0)
+    return current_year(entity) - int(back or 0)
+
+
+def year_bounds(entity, nn: int) -> tuple[str, str]:
+    """(first day, last day) of year fyNN as ISO dates, for comparing to a gift's date.
+    AF USA fy26 = 2026-01-01..2026-12-31; AF India fy27 = 2026-04-01..2027-03-31."""
+    y = 2000 + int(nn)
+    if (entity or "AF India") == "AF USA":
+        return f"{y}-01-01", f"{y}-12-31"
+    return f"{y - 1}-04-01", f"{y}-03-31"
 
 
 def year_label(entity, nn: int) -> str:

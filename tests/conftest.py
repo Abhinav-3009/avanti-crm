@@ -130,6 +130,20 @@ def _no_stored_task_list():
     yield
 
 
+GIVING_TODAY = __import__("datetime").date(2026, 12, 15)
+
+
+@pytest.fixture(autouse=True)
+def _giving_clock(monkeypatch):
+    """Pin the Giving views' "today" (giving_export.today) so the suite means the same thing
+    in any month: current year = 2026 for AF USA (fy26) and FY27 for AF India (fy27), which
+    is what the fixtures were written against. A test about the year roll re-pins it with
+    its own monkeypatch.setattr(giving_export, "today", ...)."""
+    import giving_export
+    monkeypatch.setattr(giving_export, "today", lambda: GIVING_TODAY)
+    yield
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _module_db(request):
     path = os.path.join(_SANDBOX, f"{request.module.__name__}.sqlite")

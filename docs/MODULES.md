@@ -1158,7 +1158,14 @@ vs Committed (Approved + Signed) — where **Grant Complete / Ended** (realised)
 Committed for the year they carried money. **Year scope** (`giving_export.in_view`, shared by `getPipeline` and `exportGivingView`): every year view, the current one included, lists a grant only if it has funds available (budgeted + carry) in that year; a grant with no money in ANY year (a chase / Qualified lead, an unpriced ask) shows on the current view and, while still an open ask (Cultivation or Pipeline bucket), on the next-year view, never on a past one. **Grant amounts book per entity on
 different calendars: AF USA = calendar year** (the `fyNN_amount` column means
 **CY20NN**, so the current column is `fy26` for CY2026), **AF India = fiscal year**
-(`fy27` = FY27). `getPipeline` reads the entity-correct column (`_gfield`), and the
+(`fy27` = FY27). **"Current" comes from the date, never a literal** (Dec 2026): one clock,
+`giving_export.today()`, feeds `current_year` / `year_of` (which column) and `year_bounds`
+(which gift dates), so AF USA rolls to `fy27` on 1 Jan and AF India to `fy28` on 1 Apr, and the
+grant column, the donation windows (`_giving_maps`, `_fy_windows`) and the labels can't
+disagree. The test suite pins the clock to 15 Dec 2026 (`tests/conftest.py`);
+`tests/test_giving_year_roll.py` moves it across both roll-overs. Cost Centres is the
+deliberate exception: it follows `_CC_FY_YEAR`, the Budget app's export year.
+`getPipeline` reads the entity-correct column (`_gfield`), and the
 column header relabels (`CY26` for USA, `FY27` for India) — so a USA grant's
 current-year money is never mis-shown as a future/“FY27” bucket. The **grant
 detail page** (`renderGrant`) mirrors this: for an AF USA grant the committed tile,
