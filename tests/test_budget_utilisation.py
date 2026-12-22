@@ -120,6 +120,87 @@ def test_over_budget_flag_follows_the_rounded_percent():
     assert json.loads(out) == [False, True, False, None]
 
 
+_LINES_STUBS = """
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function aesc(s){return esc(s).replace(/"/g,'&quot;');}
+function gnum(v){return parseFloat(v)||0;}
+function money(n,c){return fmtMoney(n,c);}
+function _inlineText(){return '';}
+function _canEdit(){return false;}
+"""
+
+
+def _line_table(lines, as_html=False, **over):
+    """The Line items table drawn by the real fmt.js, ui_table.js and grant_budget.js:
+    ([(heading, second line)], [[(cell text, sort value, is red)] per row, the Total row last])."""
+    import json
+    import re
+    import subprocess
+    mods = ROOT / "apps_script" / "modules"
+    b = dict({"found": True, "fy": "2026-27", "actuals_through": "2026-10", "months_closed": 7, "pulled_at": "2026-12-18",
+              "funds": sum(l[1] for l in lines), "actuals": sum(l[2] for l in lines),
+              "projection": sum(l[3] for l in lines), "heads": [], "check": None,
+              "lines": [dict(zip(("line", "funds", "actuals", "projection"), l)) for l in lines]}, **over)
+    js = _LINES_STUBS + "".join((mods / f).read_text() + "\n" for f in ("fmt.js", "ui_table.js", "grant_budget.js"))
+    js += ("console.log(_grantBudgetHtml(" + json.dumps(b) + ",{g:{fy27_amount:'1000000'},id:'GR-EXF',cur:'INR',curY:27,"
+           "yl:function(y){return 'FY'+y;}}));")
+    html = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+    if as_html:
+        return html
+    t = html[html.index("gb-lines"):]
+    t = t[:t.index("</table>")]
+    heads = [(re.sub(r"<div.*", "", h), "".join(re.findall(r'uit-sub">([^<]*)', h))) for h in re.findall(r"<th\b[^>]*>(.*?)</th>", t)]
+    rows = [[(re.sub(r"<[^>]*>", "", body), "".join(re.findall(r'data-sort="([^"]*)"', attrs)), "text-red-700" in body)
+             for attrs, body in re.findall(r"<td([^>]*)>(.*?)</td>", r)] for r in re.findall(r"<tr[^>]*>(.*?)</tr>", t.split("<tbody>")[1])]
+    return heads, rows
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node not installed")
+def test_line_items_columns():
+    """Akshay's columns (22 Dec 2026). The month and the period come from the pull, and the red and
+    the words of the last column follow one rule (_gbOver), so they cannot disagree."""
+    heads, rows = _line_table([("Teachers", 600000, 400000, 272000), ("Travel", 400000, 268000, 100000),
+                               ("Books", 500000, 300000, 200000), ("Rent", 530000, 300000, 230004),
+                               ("(grant level)", 0, 100000, 0)])
+    assert heads == [("Line item", ""), ("Committed Budget", ""), ("Actuals (till Oct 2026)", "7 of 12 months, FY27"),
+                     ("Projections", ""), ("Actuals + Projections", ""), ("Actuals + Projections - Committed Budget", ""),
+                     ("% Overspend / Underspend", "")]
+    assert [c[0] for c in rows[0]] == ["Teachers", "₹6.0L", "₹4.0L", "₹2.7L", "₹6.7L", "+₹72,000", "12% over"]
+    assert [r[5:] for r in rows] == [
+        [("+₹72,000", "72000", True), ("12% over", "12", True)],
+        [("−₹32,000", "-32000", False), ("8% under", "-8", False)],
+        [("₹0", "0", False), ("On budget", "0", False)],
+        [("+₹4", "4", False), ("On budget", "0", False)],          # 100% once rounded: not red, not "over"
+        [("+₹1.0L", "100000", False), ("—", "", False)],           # no committed budget: nothing to be a % of
+        [("+₹1.4L", "", True), ("7% over", "", True)]]                 # the Total row
+    assert not any(c[2] for r in rows for c in r[:5])
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node not installed")
+def test_line_items_total_is_the_grants_own_figure():
+    """Akshay, 22 Dec 2026: a total row. It is the pull's grant total, the figure the summary above the
+    table shows. The Budget app can list the spend tied to no line on two rows, each with all of it,
+    so the rows can add up to more than the grant spent; the box then says so."""
+    lines = [("Teachers", 600000, 300000, 200000), ("Travel", 400000, 100000, 100000)]
+    total = [("Total", False), ("₹10.0L", False), ("₹4.0L", False), ("₹3.0L", False), ("₹7.0L", False),
+             ("−₹3.0L", False), ("30% under", False)]
+    assert [(c[0], c[2]) for c in _line_table(lines)[1][-1]] == total
+    assert "not the Total" not in _line_table(lines, as_html=True)
+    twice = lines + [("(grant level) Actuals", 0, 50000, 0), ("(grant level) Projection", 0, 50000, 0)]
+    own = dict(funds=1000000, actuals=450000, projection=300000)
+    assert [c[0] for c in _line_table(twice, **own)[1][-1]][2:5] == ["₹4.5L", "₹3.0L", "₹7.5L"], "counted once"
+    assert "₹8.0L actuals + projections, not the Total" in _line_table(twice, as_html=True, **own)
+    html = _line_table(lines, as_html=True)
+    assert html.index("</tbody>") < html.index("<tfoot>") < html.index("Total</td>"), "outside the sorted rows"
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node not installed")
+def test_line_items_heading_follows_the_pull():
+    line = [("Teachers", 600000, 400000, 200000)]
+    assert _line_table(line, actuals_through="2027-01", months_closed=10)[0][2] == ("Actuals (till Jan 2027)", "10 of 12 months, FY27")
+    assert _line_table(line, actuals_through="", months_closed=0)[0][2] == ("Actuals", "")
+
+
 # --- Committed: the donor line budgets, written to grant_allocations on load (18 Dec 2026) ---
 
 def _file_with(lines):

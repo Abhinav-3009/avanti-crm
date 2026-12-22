@@ -20,7 +20,7 @@ PROPOSED (PR 7, Dec 2026), switched off until Akshay decides (flag_decisions.SWI
                     its key) is left out; when nothing is left it is clear. Unknown without the
                     accounts' FR POCs (`acct_fr_poc`), since FR POC is the account's.
   DECISION-PASSED   Pipeline. decision_date is set and in the past.
-  RENEWAL-ASK-LATE  Pipeline, at Renewal due. The grant it renews has renewal_state STARTED
+  RENEWAL-ASK-LATE  Cultivation: a renewal ask whose proposal is not out. The grant it renews has renewal_state STARTED
                     (grant_renewals) and ends within RENEWAL_ASK_LATE_DAYS (red), or within
                     RENEWAL_ASK_AMBER_DAYS when that is set (amber). Unknown without `renewals`.
 """
@@ -35,6 +35,7 @@ from flag_engine import COMMITTED, Rule, clear, fired, unknown
 
 OPEN_STAGES = frozenset({"cultivation", "pipeline", "committed"})
 PIPELINE = frozenset({"pipeline"})
+CULTIVATION = frozenset({"cultivation"})
 
 
 def _today(ctx) -> _dt.date:
@@ -54,9 +55,9 @@ def _renewal(g, ctx):
     today = _dt.date.fromisoformat(ctx["today"][:10])
     if grant_renewals.needs_renewal(g, ctx["renewed"], today, ctx.get("funnel")):
         return fired("Renewal not started",
-                     f"Ends {str(g.get('end_date'))[:10]} and no renewal is linked to it. Start the "
-                     "renewal on the grant page, link the renewal you already made, or mark it "
-                     "Not renewing.")
+                     f"Ends {str(g.get('end_date'))[:10]} and no renewal is linked to it. Create the "
+                     "renewal grant on the grant page, link one you already made, or mark it "
+                     "No renewal needed.")
     return clear()
 
 
@@ -125,7 +126,7 @@ def _ask_late(g, ctx):
     grant_renewals.renewal_state (the one definition, shared with the Committed sheet and
     REN-NOTSTARTED): only STARTED counts, so a grant marked Not renewing, or no longer committed,
     never fires."""
-    if str(g.get("status") or "").strip().lower() != "renewal due":
+    if not str(g.get("renews_grant_id") or "").strip():
         return clear()
     src = ctx.get("renewals")
     if src is None:
@@ -142,8 +143,8 @@ def _ask_late(g, ctx):
     if not sev:
         return clear()
     when = f"ends in {left} days" if left >= 0 else f"ended {-left} days ago"
-    return fired(f"Current grant ends {end}; ask still at Renewal due",
-                 f"The grant this renews {when}, and the renewal ask has not moved past Renewal due. "
+    return fired(f"Current grant ends {end}; ask still at {g.get('status')}",
+                 f"The grant this renews {when}, and the renewal proposal has not gone out. "
                  "Send it, or move the status on.", severity=sev)
 
 
@@ -151,13 +152,13 @@ RULES = [
     Rule("CONCERN", "concern", "ai_read", COMMITTED, "amber", True, _concern, 30,
          "The AI read of the donor's channel and email raises a red or amber concern."),
     Rule("REN-NOTSTARTED", "renewal", "renewal", COMMITTED, "amber", True, _renewal, 50,
-         "The grant ends within six months (or has ended) and no renewal is started or ruled out."),
+         "The grant ends within 180 days (or has ended) and no renewal is started or ruled out."),
     Rule("CONTACT-30", D.FAMILY["CONTACT-30"], "meetings", COMMITTED, D.SEVERITY["CONTACT-30"], True,
          _contact, 83, "No email, WhatsApp, note or meeting with the donor for over a month."),
     Rule("FIELDS-STAGE", D.FAMILY["FIELDS-STAGE"], "details", OPEN_STAGES, D.SEVERITY["FIELDS-STAGE"], True,
          _fields, 84, "Fields the grant's stage needs are blank."),
     Rule("DECISION-PASSED", D.FAMILY["DECISION-PASSED"], "details", PIPELINE, D.SEVERITY["DECISION-PASSED"], True,
          _decision, 85, "The funder's decision date has passed and the ask is still open."),
-    Rule("RENEWAL-ASK-LATE", D.FAMILY["RENEWAL-ASK-LATE"], "renewal", PIPELINE, D.SEVERITY["RENEWAL-ASK-LATE"],
+    Rule("RENEWAL-ASK-LATE", D.FAMILY["RENEWAL-ASK-LATE"], "renewal", CULTIVATION, D.SEVERITY["RENEWAL-ASK-LATE"],
          True, _ask_late, 86, "The grant a renewal ask renews ends soon and the ask has not gone out."),
 ]

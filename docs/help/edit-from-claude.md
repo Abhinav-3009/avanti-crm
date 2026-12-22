@@ -25,7 +25,9 @@ currency, which account a grant sits on, or an account's type or FC/NFC, Claude 
 like *CONFIRM MONEY on grant Scholarships 2026 (G-12): fy27_amount 100000 INR -> 600000 INR* and
 asks you to confirm that exact change. A general "go ahead" earlier in the chat doesn't count, and
 the CRM refuses the write unless Claude sends that exact line back with your yes. Creating a grant
-with amounts on it works the same way. Other edits keep the usual preview-then-confirm. Some older AF USA
+with amounts on it works the same way. Moving a grant to another account takes its tasks, linked gifts,
+reports and meetings along, and is refused for the same reasons as on
+[the grant page](page:view-grant-detail); Claude shows you the list first. Other edits keep the usual preview-then-confirm. Some older AF USA
 grants have their amounts pinned by a startup fix and change back within the hour; those are
 corrected in code.
 
@@ -84,8 +86,9 @@ else; they cannot edit donors, contacts or notes.
     email); if a first name matches two people Claude asks which. People marked inactive on Team can't
     be given new work.
   - **Renaming an account or a grant.** The account's grants, tasks, contacts and comms rows follow the
-    new name, and so do a grant's tasks. A name another account already has is refused (merging stays
-    in the website), and account names still can't contain a comma.
+    new name, and so do a grant's tasks. If another grant on the account has the same name, the tasks
+    stay with that one, and Claude says how many. A name another account already has is refused (merging
+    stays in the website), and account names still can't contain a comma.
   - **Links**: which accounts a contact belongs to, and a task's account, grant or contact.
   - **A grant's details**: status, likelihood, type, start and end dates, application deadline and
     decision date, period, the proposal / budget / KPI / MoU / reports / folder links, the MoU summary,

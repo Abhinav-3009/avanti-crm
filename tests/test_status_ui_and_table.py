@@ -24,7 +24,7 @@ function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'
 function aesc(s){return esc(s).replace(/'/g,"\\'");}
 function _cellAttr(k,i,f){return ' data-cell="'+k+'|'+i+'|'+f+'"';}
 var CAN=true;function _canEdit(){return CAN;}
-var _GF={'qualified lead':'cultivation','in conversation':'cultivation','sent':'pipeline','renewal due':'pipeline',
+var _GF={'qualified lead':'cultivation','in conversation':'cultivation','sent':'pipeline',
   'final stages of approval':'pipeline','approved':'committed','signed':'committed'};
 function _gfBucket(s){return _GF[String(s||'').toLowerCase()]||'';}
 """
@@ -42,7 +42,7 @@ SIX = ["cultivation", "pipeline", "committed", "ended", "rejected", "paused"]
 
 @needs_node
 def test_every_grant_status_has_one_of_six_stages():
-    got = _run(STATUS, "['Qualified lead','In conversation','Sent','Renewal due','Approved','Signed',"
+    got = _run(STATUS, "['Qualified lead','In conversation','Sent','Final stages of approval','Approved','Signed',"
                        "'Grant Complete / Ended','Rejected','Deprioritized','Not selected','On hold','',"
                        "'warm'].map(stageOf)")
     assert got == ["cultivation", "cultivation", "pipeline", "pipeline", "committed", "committed",
@@ -128,6 +128,21 @@ def test_table_labels_every_cell_and_marks_its_kind():
 def test_table_empty_and_foot():
     got = _run(TABLE, "table([{label:'A'},{label:'B'}],[],{empty:'None yet.',foot:'<tr id=\"f\"></tr>'})")
     assert '<td colspan="2" class="text-zinc-400">None yet.</td>' in got and '<tr id="f"></tr></tbody>' in got
+
+
+@needs_node
+def test_a_column_can_carry_a_second_heading_line_and_a_sort_value():
+    got = _run(TABLE, "table([{label:'A',sub:'7 of 12 &',kind:'num',sort:function(r){return r.n;},cell:function(r){return r.t;}},{label:'B',key:'t'}],[{n:-8,t:'8% under'}])")
+    assert '<th class="text-right">A<div class="uit-sub">7 of 12 &amp;</div></th><th>B</th>' in got
+    assert '<td data-label="A" class="num text-right" data-sort="-8">8% under</td><td data-label="B">8% under</td>' in got
+
+
+@needs_node
+def test_a_total_row_is_a_footer_drawn_by_the_same_columns():
+    cols = "[{label:'T',kind:'lead',key:'t'},{label:'N',kind:'num',cell:function(r){return r.n*2;}}]"
+    got = _run(TABLE, "table(" + cols + ",[{t:'a',n:1}],{total:{t:'Total',n:4}})")
+    assert '</tbody><tfoot><tr><td data-label="T" class="lead">Total</td><td data-label="N" class="num text-right">8</td></tr></tfoot></table>' in got
+    assert "<tfoot>" not in _run(TABLE, "table(" + cols + ",[],{empty:'None',total:{t:'Total',n:0}})"), "no total of nothing"
 
 
 def test_tables_stack_under_700px():

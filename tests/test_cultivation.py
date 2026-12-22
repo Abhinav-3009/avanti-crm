@@ -4,6 +4,7 @@ import datetime as dt
 
 import pytest
 
+import apierrors
 import cultivation
 import giving_history
 import grant_renewals
@@ -156,6 +157,35 @@ def test_not_renewing_clears_the_flag_and_can_be_undone(crm_full):
     assert webdb.one("grants", "grant_id", "GR-SIG")["no_renewal"] == ""
 
 
+def test_the_renewal_field_is_one_write_that_never_contradicts_itself(crm_full):
+    """setRenewalStatus: Renewal required, Renewal grant created (made or linked), No renewal needed. The grant's status never moves."""
+    import webdb
+    _seed(webdb)
+    _signed(webdb, end="2027-03-31")
+    one = lambda gid: webdb.one("grants", "grant_id", gid)  # noqa: E731
+    put = lambda *a: grant_renewals.setRenewalStatus(USER, "GR-SIG", *a)  # noqa: E731
+    assert put("not_needed")["state"] == "not_renewing" and one("GR-SIG")["no_renewal"] == "1"
+    r = put("created", "GR-ACME")
+    assert (r["state"], r["renewal_id"], r["renewal_name"]) == ("started", "GR-ACME", "Science labs")
+    assert one("GR-ACME")["renews_grant_id"] == "GR-SIG" and one("GR-SIG")["no_renewal"] == "", "the old mark is cleared"
+    with pytest.raises(apierrors.UserError, match="already linked"):
+        put("not_needed")
+    assert put("required")["state"] == "not_started" and one("GR-ACME")["renews_grant_id"] == ""
+    made = put("created")                                    # no grant named: create it
+    assert made["renewal_id"] not in ("", "GR-ACME") and one(made["renewal_id"])["renews_grant_id"] == "GR-SIG"
+    assert put("created")["renewal_id"] == made["renewal_id"], "asking twice does not create a second"
+    put("created", "GR-ACME")
+    assert one(made["renewal_id"])["renews_grant_id"] == "", "one renewal per grant: the chosen one"
+    assert one("GR-SIG")["status"] == "Signed"
+    for bad in (("maybe",), ("created", "GR-SIG")):
+        with pytest.raises(ValueError):
+            put(*bad)
+    with pytest.raises(ValueError):
+        grant_renewals.setRenewalStatus(USER, "GR-ACME", "not_needed")      # an ask, not a grant we won
+    with pytest.raises(PermissionError):
+        grant_renewals.setRenewalStatus("viewer@example.org", "GR-SIG", "required")
+
+
 def test_set_renews_refuses_another_account_itself_and_a_loop(crm_full):
     import webdb
     _seed(webdb)
@@ -181,27 +211,13 @@ def test_start_renewal_creates_next_years_ask_already_linked(crm_full):
     _signed(webdb, end="2027-03-31")
     r = grant_renewals.startRenewal(USER, "GR-SIG")
     n = webdb.one("grants", "grant_id", r["id"])
-    assert n["renews_grant_id"] == "GR-SIG" and n["status"] == "Renewal due"
+    assert n["renews_grant_id"] == "GR-SIG" and n["status"] == "In conversation"
     assert (n["start_date"], n["end_date"]) == ("2027-04-01", "2028-03-31")
     assert float(n["fy28_amount"]) == 900 and not n.get("fy27_amount")
     assert (n["account"], n["grant_type"], n["fc_nfc"], n["cost_centre"]) == ("Acme Trust", "CSR", "FC", "Centre A")
     assert n["grant_code"] and n["grant_code"] != "EXF-SIG"
     with pytest.raises(ValueError):
         grant_renewals.startRenewal(USER, "GR-SIG")                     # one renewal per grant
-
-
-def test_suggested_links_rank_the_same_project_first_and_write_nothing(crm_full):
-    import webdb
-    _seed(webdb)
-    _signed(webdb, "GR-A01", end="2027-03-31", grant_name="North Coaching", cost_centre="Hill Campus")
-    _signed(webdb, "GR-B01", end="2027-03-31", grant_name="Girls Scholarship", cost_centre="")
-    webdb.insert("grants", {"grant_id": "GR-REN", "account": "Acme Trust", "grant_name": "Scholarships",
-                            "status": "Renewal due", "entity": "AF India", "currency": "INR",
-                            "created_by": "t", "created_at": webdb.now_iso()})
-    before = webdb.one("grants", "grant_id", "GR-REN")
-    out = {r["grant_id"]: r for r in grant_renewals.suggestRenewalLinks(USER)["renewals"]}
-    assert out["GR-REN"]["best"]["grant_id"] == "GR-B01", "a spelling slip still matches"
-    assert webdb.one("grants", "grant_id", "GR-REN") == before
 
 
 def test_compliance_flags_a_renewal_not_started(crm_full):

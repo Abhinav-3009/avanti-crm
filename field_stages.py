@@ -12,11 +12,13 @@ Settings → Lists lands in the right column. The out bucket splits by status: E
 
 MODES, per field and stage:
   show   shown and edited in place in Details
-  view   shown, not edited in place (still editable from the Edit form)
+  view   shown, not edited in place. Only the grant code once won (Change code asks first,
+         grant_move.py) and the account's people on a grant that is over (set them on the account)
   move   shown in another box instead (`box`); Details draws it until that box claims it
   hide   not shown, except under "Show all fields"
-HIDING IS DISPLAY ONLY. Nothing is cleared: a hidden field keeps its value, the Edit form still
-holds every field, and saveRecord on edit is full-record, so the page never sends a partial one.
+HIDING IS DISPLAY ONLY. Nothing is cleared: a hidden field keeps its value and edits under "Show all
+fields". The page has no Edit form (22 Dec 2026), so a grant's own field that is `view` somewhere
+could not be corrected there at all: every one but the code is `show`, `move` or `hide`.
 
 Status is not here: it shows once, in the page header. Board POC is the account's, read-only on
 the grant at every stage. AF USA grants are not in the Budget app, so cost centres and the money
@@ -57,36 +59,36 @@ FIELDS = [
     {"key": "decision_date", "label": "Decision date", "cols": ["decision_date"], "group": "Pipeline",
      "modes": _modes(HIDE, SHOW, HIDE, HIDE, HIDE)},
     {"key": "term", "label": "Term", "cols": ["start_date", "end_date"], "group": "Term and people",
-     "modes": _modes(HIDE, SHOW, SHOW, VIEW, HIDE)},
+     "modes": _modes(HIDE, SHOW, SHOW, SHOW, HIDE)},
     {"key": "fr_poc", "label": "FR POC", "cols": ["fr_poc"], "group": "Term and people", "scope": "account",
      "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
     {"key": "board_poc", "label": "Board POC", "cols": ["board_poc"], "group": "Term and people",
      "scope": "account", "readonly": True, "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
     {"key": "ops_poc", "label": "Ops POC", "cols": ["ops_poc"], "group": "Term and people",
-     "modes": _modes(HIDE, HIDE, SHOW, VIEW, HIDE)},
+     "modes": _modes(HIDE, HIDE, SHOW, SHOW, HIDE)},
     {"key": "comms_cadence", "label": "Meeting cadence", "cols": ["comms_cadence"], "group": "Term and people",
      "box": "meetings", "modes": _modes(HIDE, HIDE, MOVE, HIDE, HIDE)},
     {"key": "grant_code", "label": "Grant code", "cols": ["grant_code"], "group": "Classification",
      "modes": _modes(SHOW, SHOW, VIEW, VIEW, VIEW),
-     "why": "The Budget app joins on it: once won, change it from the Edit form."},
+     "why": "The Budget app joins on it: once won, Change code asks first."},
     {"key": "grant_type", "label": "Donor type", "cols": ["grant_type"], "group": "Classification",
-     "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
+     "modes": _modes(SHOW, SHOW, SHOW, SHOW, SHOW)},
     {"key": "fc_nfc", "label": "FC / NFC", "cols": ["fc_nfc"], "group": "Classification",
-     "modes": _modes(HIDE, SHOW, SHOW, VIEW, HIDE)},
+     "modes": _modes(HIDE, SHOW, SHOW, SHOW, HIDE)},
     {"key": "currency", "label": "Currency", "cols": ["currency"], "group": "Classification",
-     "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
+     "modes": _modes(SHOW, SHOW, SHOW, SHOW, SHOW)},
     {"key": "entity", "label": "Entity", "cols": ["entity"], "group": "Classification",
-     "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
+     "modes": _modes(SHOW, SHOW, SHOW, SHOW, SHOW)},
     {"key": "cost_centre", "label": "Cost centres", "cols": ["cost_centre"], "group": "Money terms",
-     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "grant_flexibility", "label": "Flexibility", "cols": ["grant_flexibility", "flexibility_description"],
-     "group": "Money terms", "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "group": "Money terms", "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "line_item_adherence", "label": "Line-item adherence", "cols": ["line_item_adherence"],
-     "group": "Money terms", "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "group": "Money terms", "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "utilisation", "label": "Utilisation rule", "cols": ["utilisation"], "group": "Money terms",
-     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "surplus_use", "label": "Reserves and surplus", "cols": ["surplus_use"], "group": "Money terms",
-     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "budget_app", "label": "Budget", "cols": [], "group": "Money terms", "box": "budget",
      "modes": _modes(HIDE, HIDE, MOVE, HIDE, HIDE)},
     {"key": "renewal", "label": "Renewal", "cols": ["renews_grant_id", "no_renewal"], "group": "Renewal",
@@ -99,11 +101,11 @@ BY_KEY = {f["key"]: f for f in FIELDS}
 # --- the fields a stage needs filled (FIELDS-STAGE; docs/FLAGS.md decision 1) ---------------
 # The recommended core list. Board 4's full Show list fires on every open grant (submission
 # deadline and decision date are almost never set), so the flag reads this shorter one.
-#   key -> blank test below. "amount_ahead" = any of FY27–FY29; "renews" only at Renewal due;
+#   key -> blank test below. "amount_ahead" = any of FY27–FY29;
 #   the four money terms only on AF India (AF USA is not in the Budget app).
 CORE = {
     "cultivation": ("fr_poc", "grant_type", "currency", "entity"),
-    "pipeline": ("term", "fr_poc", "amount_ahead", "renews"),
+    "pipeline": ("term", "fr_poc", "amount_ahead"),
     "committed": ("term", "fr_poc", "fc_nfc", "cost_centre", "grant_flexibility",
                   "line_item_adherence", "utilisation"),
 }
@@ -112,7 +114,7 @@ CORE = {
 # Details (PR 6 did not move them); when the Budget box draws them, add "budget" here.
 BOXES_READY = ("meetings", "documents")
 
-CORE_LABEL = {"amount_ahead": "Amount for FY27–FY29", "renews": "The grant it renews"}
+CORE_LABEL = {"amount_ahead": "Amount for FY27–FY29"}
 AMOUNT_AHEAD_YEARS = (27, 28, 29)
 
 
@@ -154,16 +156,12 @@ def _blank(g: dict, key: str, fr_poc: str = "") -> bool:
             except ValueError:
                 return 0.0
         return not any(num(g.get(f"fy{y}_amount")) > 0 for y in AMOUNT_AHEAD_YEARS)
-    if key == "renews":
-        return not _s(g.get("renews_grant_id"))
     return not any(_s(g.get(c)) for c in BY_KEY[key]["cols"])
 
 
 def core(g: dict, stage: str) -> tuple:
     """The core keys this grant must have filled at its stage."""
     keys = CORE.get(stage, ())
-    if "renews" in keys and _s(g.get("status")).lower() != "renewal due":
-        keys = tuple(k for k in keys if k != "renews")
     if _s(g.get("entity")) == "AF USA":
         keys = tuple(k for k in keys if k not in AF_INDIA_ONLY)
     return keys
@@ -202,6 +200,8 @@ def layout(g: dict, *, stage: str | None = None, fr_poc: str = "", board_poc: st
         blank = (not _s(board_poc)) if k == "board_poc" else (
             False if k in ("budget_app", "renewal") else _blank(g, k, fr_poc))
         m = mode(k, st, _s(g.get("entity")))
+        if m == HIDE and k in ("renewal", "term") and st == "cultivation" and _s(g.get("renews_grant_id")):
+            m = SHOW             # a renewal starts at In conversation with its link and term already set
         out.append({"key": k, "label": fd["label"], "group": fd["group"], "mode": m,
                     "where": where(m, fd.get("box", "")), "cols": list(fd["cols"]), "box": fd.get("box", ""), "scope": fd.get("scope", "grant"),
                     "readonly": bool(fd.get("readonly")), "why": fd.get("why", ""),
