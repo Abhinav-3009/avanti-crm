@@ -31,7 +31,9 @@ Generosity = 0.4·Recency + 0.3·Frequency + 0.3·Monetary
 - **Monetary** — percentile of lifetime giving within the peer group. Amounts
   are converted to a USD-equivalent (₹83/$ — **ranking only, never finance**) so
   mixed-currency donors can be ranked together. For institutions, **grant**
-  amounts count, and an active (non-rejected) grant reads as recent giving.
+  amounts count (last year + this year, each on the grant's own entity calendar:
+  calendar years for AF USA, April–March for AF India; a next-year pledge counts once
+  that year arrives), and an active (non-rejected) grant reads as recent giving.
 
 ### Relationship (30%) — cultivation
 ```

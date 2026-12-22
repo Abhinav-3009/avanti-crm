@@ -138,8 +138,9 @@ Three qualifications on the rule:
    year is a **shortfall** — money promised that never arrived. FY21 is exactly that case.
    Anchor on Received, but do not discard Committed or the signal disappears.
 3. **The flip must key off whether actuals exist for that year, not a date literal.** The
-   windows in `_giving_maps()` are hardcoded (`2026-04-01`, `2027-03-31`) and go stale
-   silently every April.
+   windows in `_giving_maps()` were hardcoded (`2026-04-01`, `2027-03-31`) and went stale
+   silently every year; they now come from the date (`giving_export.year_of` /
+   `year_bounds`).
 
 Donors with no grant — every individual, and the whole historical backfill — simply have no
 Committed figure. Received is the only number, and that is correct, not missing.
@@ -203,9 +204,16 @@ accounts carry FY27 grant money today. The current single-account error becomes 
 
 ## Two smaller things found on the way
 
-- The period windows in `_giving_maps()` are **hardcoded date literals** (`2026-01-01`,
-  `2026-04-01`, `2027-03-31`). They need editing every year, and silently report zero
-  current-period giving when they go stale. Worth deriving from the clock.
+- **Fixed (Dec 2026).** The period windows in `_giving_maps()` were **hardcoded date
+  literals** (`2026-01-01`, `2026-04-01`, `2027-03-31`), and getPipeline's grant column was
+  pinned to fy26 (AF USA) / fy27 (AF India). On 1 Jan 2027 AF USA's current-year giving
+  would have read zero. All of them now come from one clock, `giving_export.today()`:
+  `current_year` / `year_of` pick the column, `year_bounds` the gift dates
+  (tests/test_giving_year_roll.py). The same clock now drives the account "Next gift"
+  column (this year + next) and the engagement score's grant money (last year + this
+  year). **Deliberately NOT on the clock:** the cost-centre view (`server._CC_FY` /
+  `_CC_FY_YEAR`) follows the Budget app's export, so its grant column is derived from
+  `_CC_FY_YEAR` and moves only when that is bumped to the next FY the Budget app exports.
 - `Example Family Fund` exists only as an AF **USA** account while carrying an AF India
   audited receipt — the same entity behind the unexplained `MAR` gap (₹1.26 cr MIS spend vs
   ₹48.6 L audited utilisation). Entity-straddling donors have no representation in this model

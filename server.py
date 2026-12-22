@@ -1002,13 +1002,14 @@ def getPipeline(user, back=0):
     back = giving_export.view_back(back)            # -1 = next year (giving_export.NEXT)
     # Grant amount column for the picked year. The fyNN_amount columns are read
     # per-entity because the two entities book grants on different calendars:
-    #   AF India → fiscal year (Apr–Mar). Current = FY27 = fy27 (back 0).
-    #   AF USA   → calendar year (Jan–Dec). Current = CY2026 = fy26 (back 0).
-    # USA is therefore one column behind India. Without this split, USA grants
-    # were summed from fy27 (CY2027, a future year) and the real current-year
-    # (fy26) pipeline showed up mislabeled as "prior".
+    #   AF India → fiscal year (Apr–Mar), e.g. FY27 = fy27 = Apr 2026–Mar 2027.
+    #   AF USA   → calendar year (Jan–Dec), e.g. CY2026 = fy26.
+    # From April to December USA is one column behind India. Without this split, USA
+    # grants were summed from a future year and the real current-year pipeline showed
+    # up mislabeled as "prior". The current year comes from giving_export.year_of (the
+    # date), never a literal: a pinned 26/27 froze the page on the old year each January.
     def _gyear(ent):
-        return (26 if ent == "AF USA" else 27) - back
+        return giving_export.year_of(ent, back)
 
     def _gfield(ent):
         return "fy%d_amount" % _gyear(ent)
@@ -1128,8 +1129,7 @@ def getPipeline(user, back=0):
     # Committed/Pipeline split both use these, and the labels shift with the entity
     # (e.g. "2025"/"2026" for AF USA, "FY26"/"FY27" for AF India). An individual is
     # "Committed" only if they gave inside the CURRENT window; else renewal → Pipeline.
-    from datetime import date as _date
-    _today = _date.today()
+    _today = giving_export.today()                  # the same clock as _gyear's grant column
     if back:                                        # shift the whole view N years back (FY picker)
         try:
             _today = _today.replace(year=_today.year - back)
@@ -1829,17 +1829,25 @@ def _next_gift_map():
         aid = name2id.get(g.get("account") or "")
         if not aid:
             continue
-        amt = 0.0
-        for fld in ("fy27_amount", "fy26_amount"):
+        # Forward-looking: this year and next, on the grant's own entity calendar
+        # (giving_export.year_of). It used to read the fixed pair fy27/fy26, which for AF
+        # India looked a year BACK and, from 1 Jan 2027, would have shown AF USA's
+        # finished 2026 money as the "next" gift. The later year wins a tie.
+        ent = (g.get("entity") or "").strip()
+        this_nn = giving_export.year_of(ent)
+        amt, amt_nn = 0.0, None
+        for nn in (this_nn + 1, this_nn):
             try:
-                amt = max(amt, float(re.sub(r"[^\d.\-]", "", str(g.get(fld) or "0")) or 0))
+                v = float(re.sub(r"[^\d.\-]", "", str(g.get("fy%d_amount" % nn) or "0")) or 0)
             except ValueError:
-                pass
+                continue
+            if v > amt:
+                amt, amt_nn = v, nn
         cur = (g.get("currency") or "USD").strip() or "USD"
         usd = amt * (_ENG_USD_PER_INR if cur == "INR" else 1.0)
         if aid not in best or usd > best[aid]["usd"]:
             stage = (g.get("status") or "").strip().title()
-            fy = "FY27" if g.get("fy27_amount") else ("FY26" if g.get("fy26_amount") else "")
+            fy = giving_export.year_label(ent, amt_nn) if amt_nn else ""
             parts = [p for p in (_fmt_money(amt, cur) if amt else "", stage, fy) if p]
             best[aid] = {"label": " · ".join(parts), "usd": usd}
     for aid, v in best.items():
@@ -1997,8 +2005,10 @@ def _giving_maps(accounts=None, donations=None):
       outstanding_usd              max(0, committed - received) — still to come
       total_giving / _usd          lifetime received (donations, all time)
 
-    Current period is CY26 for AF USA and FY27 for AF India — the same entity split
-    `_grant_cc_rows` uses.
+    Current period is the current calendar year for AF USA and the current fiscal year
+    (Apr–Mar) for AF India, from giving_export.year_of — the same column getPipeline reads.
+    It used to be the literals CY26 / FY27, which on 1 Jan 2027 would have dropped every
+    AF USA account's current-year giving to zero.
 
     WHY THREE FIGURES AND NOT ONE. This function used to return a single `giving`
     that was `received + committed`, which double-counts: a grant's fy27 amount is
@@ -2016,6 +2026,9 @@ def _giving_maps(accounts=None, donations=None):
     period" signal — never a sum. Prefer the explicit fields; see
     docs/DONATIONS-VS-GRANTS-MODEL.md. Already-read rows may be passed in."""
     USD_PER_INR = 1.0 / 83.0
+    cur_nn = {e: giving_export.year_of(e) for e in ("AF USA", "AF India")}
+    cur_win = {e: giving_export.year_bounds(e, nn) for e, nn in cur_nn.items()}
+    cur_fld = {e: "fy%d_amount" % nn for e, nn in cur_nn.items()}
     received, committed, lifetime = {}, {}, {}
     name2id = {a["account_name"]: a["account_id"] for a in (_rows("accounts") if accounts is None else accounts)}
     for d in (_donations() if donations is None else donations):
@@ -2027,8 +2040,7 @@ def _giving_maps(accounts=None, donations=None):
         lifetime.setdefault(aid, {}).setdefault(cur, 0.0)
         lifetime[aid][cur] += amt
         di, ent = (d.get("date") or "")[:10], d.get("entity") or ""
-        if di and ((ent == "AF USA" and "2026-01-01" <= di <= "2026-12-31")
-                   or (ent == "AF India" and "2026-04-01" <= di <= "2027-03-31")):
+        if di and ent in cur_win and cur_win[ent][0] <= di <= cur_win[ent][1]:
             received.setdefault(aid, {}).setdefault(cur, 0.0)
             received[aid][cur] += amt
     for g in _rows("grants"):
@@ -2036,7 +2048,7 @@ def _giving_maps(accounts=None, donations=None):
             continue
         aid = name2id.get(g.get("account") or "")
         ent = (g.get("entity") or "").strip()
-        fld = "fy26_amount" if ent == "AF USA" else ("fy27_amount" if ent == "AF India" else None)
+        fld = cur_fld.get(ent)
         if not aid or not fld:
             continue
         cur = (g.get("currency") or "USD").strip() or "USD"
@@ -2426,8 +2438,12 @@ def recomputeEngagement(user="system", write=True):
         aid = name2id.get(g.get("account") or "")
         if not aid:
             continue
+        # Recent grant money = last year + this year, on the grant's own entity calendar
+        # (giving_export.year_of). It used to add the fixed pair fy26 + fy27, which for AF
+        # USA counted next year's pledge as past giving and drifted a year stale each roll.
+        this_nn = giving_export.year_of((g.get("entity") or "").strip())
         amt = 0.0
-        for fld in ("fy26_amount", "fy27_amount"):
+        for fld in ("fy%d_amount" % (this_nn - 1), "fy%d_amount" % this_nn):
             try:
                 amt += float(re.sub(r"[^\d.\-]", "", str(g.get(fld) or "0")) or 0)
             except ValueError:
@@ -6733,10 +6749,12 @@ def getCostCentreFunding(user):
             # 2-char token like "na" false-matches "nodal"/"canara".
             if (len(nb) >= 6 and nb in gstr) or nb in seg:
                 hit.append(b)
-        # Current-period amount by entity: AF USA books on the CALENDAR year
-        # (current = fy26_amount), AF India on the fiscal year (fy27_amount) — same
-        # split _giving_maps uses. Reading fy27 for everyone dropped AF-USA grants to ₹0.
-        amt = _num(g.get("fy26_amount" if (g.get("entity") == "AF USA") else "fy27_amount"))
+        # The BUDGET year's amount by entity, NOT today's: this page sets grants against the
+        # Budget app's export, so it follows _CC_FY_YEAR (pinned to that export) and moves
+        # only when that is bumped. AF India books on the fiscal year (fy<_CC_FY_YEAR>); AF
+        # USA on the calendar year that FY starts in, one column behind. Reading one column
+        # for everyone dropped AF-USA grants to ₹0.
+        amt = _num(g.get("fy%d_amount" % (_CC_FY_YEAR - 1 if g.get("entity") == "AF USA" else _CC_FY_YEAR)))
         if (g.get("currency") or "INR").upper() == "USD":
             amt *= _CC_USD_TO_INR
         # phase drives the confirmed-vs-proposal split shown on the page (mirrors Giving).
