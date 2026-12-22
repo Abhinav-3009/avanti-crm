@@ -169,7 +169,7 @@ function _drawDonor(){
   if(topAsk||_canEdit())sum.push(topAsk?jump('grants','In pipeline '+esc(money(askTot,askCur))+' · '+esc(topAsk.status)):'<a onclick="'+addAsk+'" class="text-teal-700 hover:underline cursor-pointer">+ Add a grant</a>');
   sum.push(nextT?jump('tasks','Next: '+esc((nextT.text||'').slice(0,60))+(nextT.deadline?' <span class="text-zinc-400">due '+esc(String(nextT.deadline).slice(0,10))+'</span>':'')):'<span class="text-zinc-400">No open tasks</span>');
   var h='<div class="mb-4"><a onclick="_back(\'donors\')" class="text-sm text-teal-700 hover:underline cursor-pointer">← Accounts</a>'+
-    '<div class="mt-2 flex flex-wrap items-start justify-between gap-4"><div class="min-w-0">'+
+    '<div class="mt-2 flex flex-wrap items-start justify-between gap-4"><div class="min-w-0">'+(window._pageKind?_pageKind('account'):'')+   // modules/page_kind.js
     '<div class="flex items-center gap-3 flex-wrap"><h1 class="text-2xl md:text-3xl font-semibold min-w-0">'+_aName(a)+'</h1>'+_archBadge(a.archived)+(engChip?'<span>'+engChip+'</span>':'')+(p.derived_stage?'<span>'+_stageChip(p.derived_stage)+'</span>':'')+(window._frCameVia?_frCameVia(p):'')+'</div>'+
     '<div id="aNameErr" role="alert" class="text-sm text-rose-700"></div>'+
     '<div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">'+meta.join(' <span>·</span> ')+'</div>'+
@@ -344,7 +344,7 @@ function _drawDonor(){
   B+=box('notes','Notes',_notesCard('Donor_Profile','account_id',aid,p.notes)+_aImported(),{group:'relationship',count:n((p.notes||[]).length)});
   B+=box('summary','Summary',pinCard+_summaryCard('account',aid),{group:'relationship',sub:'AI-written'});
   B+=box('activity','Activity',_feedCard(p.feed,true),{group:'relationship',sub:'email, Discord and notes'});
-  setView(h+_pgShell(B));
+  setView(h+_pgShell(B));if(window._pageTitle)_pageTitle('account',a.account_name);
   // Came here for one box (an old tab name, an old key or a deep link): _pgInit scrolls there.
   var want=window._dTab;window._dTab=null;
   if(want&&want!=='overview')window._goBox=_A_TAB[want]||want;

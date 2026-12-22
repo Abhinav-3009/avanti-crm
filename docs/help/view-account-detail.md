@@ -11,6 +11,9 @@ the grant page.
 
 ## The header
 
+- **The green Account label** above the name tells you this is the account, not one of its grants,
+  which are often named after it (a grant page has a purple **Grant** label). The browser tab says
+  it too: *Example Foundation (Account)*.
 - **The name**. Click it to rename the account, then press Enter (Escape cancels). The account's
   grants, contacts, tasks and comms move to the new name with it, and the message says how many. A
   name another account already has is refused, and the old name comes back. Beside it, the **derived stage chip** (Committed / Pipeline / Cultivation / Lapsed /
