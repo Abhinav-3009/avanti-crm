@@ -82,15 +82,16 @@ function _shGrantRow(g,lane){
 function _shBy(i,yy){var b=i&&i.by_year;return (b&&+b[String(yy)])||0;}
 // Where a gift-only donor stands in the viewed year yy: 'committed' (gave in yy), 'renewals'
 // (gave the year before, not yet this year), 'lapsed' (last gave two or three years before, or
-// marked Not renewing), '' (none of these: never gave, longer ago, or now giving through the other
-// entity: `elsewhere`). Without by_year (an older
+// marked Not renewing), '' (none of these: never gave, longer ago, or gave to the other entity more
+// recently, which then renews them: `elsewhere`). Without by_year (an older
 // server) only Committed is known.
 function _shPersonLane(i,yy){
   if((i.cur_fy||0)>0||_shBy(i,yy)>0)return 'committed';
   if(!i.by_year)return '';
+  if(i.elsewhere==='1')return '';
   var last=_shBy(i,yy-1)>0,before=_shBy(i,yy-2)>0||_shBy(i,yy-3)>0;
   if(last)return i.no_renewal==='1'?'lapsed':'renewals';
-  return before&&i.elsewhere!=='1'?'lapsed':'';}
+  return before?'lapsed':'';}
 // The year a lapsed donor last gave in, and how much.
 function _shLastGave(i,yy){for(var k=1;k<=3;k++){var v=_shBy(i,yy-k);if(v)return {yy:yy-k,v:v};}return {yy:0,v:0};}
 // A renewal or lapsed grant from the server (giving_stages._brief) as a row. Its three years are
@@ -111,8 +112,8 @@ function _shLaneRows(lane,grants,gifts,people,briefs,yy){
   (briefs||[]).forEach(function(b){out.push(_shBriefRow(b,lane));});
   // A gift-only donor in Renewals or Lapsed: what they gave, when, and what we expect again.
   var due=function(i,r){
-    if(lane==='renewals'){r.v=[_shBy(i,yy-1),_shBy(i,yy),0];r.exp=i.target_amount||_shBy(i,yy-1);
-      r.stage='Due to renew';r.tip='Gave '+money(_shBy(i,yy-1),window._shCur)+' last year, nothing yet this year · last gift '+(i.last_date||'—');}
+    if(lane==='renewals'){r.v=[_shBy(i,yy-1),_shBy(i,yy),0];r.exp=i.expected||_shBy(i,yy-1);
+      r.stage=i.recurring==='1'?'Gives regularly':'Due to renew';r.tip='Expected: '+money(r.exp,window._shCur)+(i.expected_set==='1'?', set on the account page':i.recurring==='1'?', as last year':', the same as their last gift')+' · '+'Gave '+money(_shBy(i,yy-1),window._shCur)+' last year, nothing yet this year · last gift '+(i.last_date||'—');}
     else if(lane==='lapsed'){var l=_shLastGave(i,yy);r.v=[_shBy(i,yy-1),0,0];r.exp=l.v;r.last=l;
       r.stage=i.no_renewal==='1'?'Not renewing':'Lapsed';r.tip='Last gift '+(i.last_date||'—')+(i.no_renewal==='1'?' · marked Not renewing':'');}
     return r;};
@@ -120,15 +121,13 @@ function _shLaneRows(lane,grants,gifts,people,briefs,yy){
     type:i.grant_type||'',poc:i.fr_poc||'',v:[i.prev_fy||0,i.cur_fy||0,0],
     stage:'Gave · no grant',tip:(i.cur_fy_count||0)+' gift'+(i.cur_fy_count===1?'':'s')+' this year · last '+(i.last_date||'—')}));});
   // A donor who holds a grant in this lane shows by that grant (above), not a second time here:
-  // their gifts are payment against it, and the grant supersedes their target ask.
+  // their gifts are payment against it.
   var hasGrant={};(grants||[]).forEach(function(g){if(g.account_id)hasGrant[g.account_id]=1;});
   (people||[]).forEach(function(i){
     if(hasGrant[i.account_id])return;
     tail.push(due(i,{k:'person',lane:lane,i:i,aid:i.account_id,acct:i.account_name||'',type:'Individual',poc:i.fr_poc||'',
-      v:[i.prev_fy||0,lane==='committed'?(i.cur_fy||0):(i.target_amount||0),0],
-      stage:lane==='committed'?'Gave':'Ask',
-      tip:lane==='committed'?('Last gift '+(i.last_date||'—')+(i.location?' · '+i.location:'')):
-        ('Target ask'+(i.target_date?' due '+i.target_date:'')+' · last gift '+(i.last_date||'never'))}));});
+      v:[i.prev_fy||0,i.cur_fy||0,0],stage:i.recurring==='1'?'Gives regularly':'Gave',
+      tip:'Last gift '+(i.last_date||'—')+(i.location?' · '+i.location:'')}));});
   var byExp=function(a,b){return (b.exp||0)-(a.exp||0)||b.v[1]-a.v[1];};
   return out.concat(tail.sort(lane==='renewals'||lane==='lapsed'?byExp:byCur));}
 
@@ -392,7 +391,7 @@ function _shCols(lane,c){
      g:function(R){return R.k==='ren'?'<span class="text-zinc-500 text-xs">'+esc(_shDate(R.g.end_date))+'</span>':'';}};
   var upFor={h:lane==='lapsed'?'Last amount':'Up for renewal',num:1,
      tip:lane==='lapsed'?'What the grant held in its last year, or what the donor gave in the last year they gave':
-       'What we expect to renew: the renewal\u2019s ask once started, else this year\u2019s amount; for a donor, the target ask, else last year\u2019s gifts',
+       'What we expect to renew: the renewal\u2019s ask once started, else this year\u2019s amount; for a donor, the amount set on their page, else their last gift again',
      s:function(A){return A.exp||'';},
      a:function(A){return _shMoney(A.exp,cur,lane==='lapsed'?'text-zinc-600':'font-medium text-amber-800');},
      g:function(R){return R.exp?_shMoney(R.exp,cur,'text-zinc-600'):'';},
