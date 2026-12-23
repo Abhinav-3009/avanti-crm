@@ -199,9 +199,40 @@ BREAKTHROUGH_MEMO = ("ONLINE INTERNATIONAL WIRE TRANSFER A/C: FOREIGN CUR BUS AC
 
 
 @pytest.fixture
-def fake_ben(monkeypatch):
+def fake_ben():
     """Point the matcher at the fake beneficiary account above."""
-    monkeypatch.setattr(fc, "AFUSA_INDIA_BEN_ACCT", FAKE_BEN)
+    import org_config
+    with org_config.override(afusa_india_beneficiary_account=FAKE_BEN):
+        yield
+
+
+@pytest.mark.parametrize("bad", [None, "", "   ", "7", "not-a-number"])
+def test_an_unset_account_books_nothing_and_says_so(db, bad):
+    import org_config
+    fc.import_transactions([_txn("fc_india", -20000000, AT, desc=AF_INDIA_MEMO),
+                            _txn("fc_pay", -90000, AT, desc="GUSTO PAYROLL")])
+    with org_config.override(afusa_india_beneficiary_account=bad):
+        with pytest.raises(fc.MissingOrgConfig, match="afusa_india_beneficiary_account"):
+            fc.mirror_india_transfers()
+    assert webdb.rows("donations", "source=?", ("afusa_india_transfer",)) == []
+
+
+def test_run_finishes_the_pull_then_fails_when_the_account_is_unset(db, monkeypatch):
+    monkeypatch.setattr(fc.stripe_fc, "linked_accounts", lambda: [{"id": "fca_1", "last4": "0000"}])
+    monkeypatch.setattr(fc.stripe_fc, "account_status", lambda: {})
+    monkeypatch.setattr(fc.stripe_fc, "record_refresh_ok", lambda a: None)
+    monkeypatch.setattr(fc, "_subscribe", lambda a: None)
+    monkeypatch.setattr(fc, "_refresh", lambda a: "succeeded")
+    monkeypatch.setattr(fc, "_list_transactions", lambda a, s: [_txn("fc_x", -20000000, AT, desc=AF_INDIA_MEMO)])
+    done = []
+    monkeypatch.setattr(fc, "_reconcile", lambda t: done.append(1) or t)
+    with pytest.raises(fc.MissingOrgConfig):
+        fc.run()
+    assert len(_fc_rows()) == 1 and done == [1]
+    # the setting comes back: the transfer that was missed is booked, once
+    import org_config
+    with org_config.override(afusa_india_beneficiary_account=FAKE_BEN):
+        assert fc.mirror_india_transfers() == 1 and fc.mirror_india_transfers() == 0
 
 
 def test_only_af_india_wires_are_mirrored(db, fake_ben):
@@ -292,7 +323,7 @@ def test_refresh_refused_or_broken_is_not_fatal(monkeypatch):
     assert fc._refresh("fca_1", sleep=lambda s: None) == "error"
 
 
-def test_run_refreshes_before_listing(db, monkeypatch):
+def test_run_refreshes_before_listing(db, monkeypatch, fake_ben):
     import stripe_fc
     calls = []
     monkeypatch.setattr(stripe_fc, "linked_accounts", lambda: [{"id": "fca_1", "last4": "2194"}])
@@ -309,7 +340,7 @@ def test_run_refreshes_before_listing(db, monkeypatch):
     assert "fca_1" in stripe_fc.last_refresh_ok()
 
 
-def test_run_failed_refresh_keeps_last_success(db, monkeypatch):
+def test_run_failed_refresh_keeps_last_success(db, monkeypatch, fake_ben):
     """A failed refresh must not overwrite the last good one — the health probe reads it."""
     import stripe_fc
     monkeypatch.setattr(stripe_fc, "linked_accounts", lambda: [{"id": "fca_1", "last4": "2194"}])
